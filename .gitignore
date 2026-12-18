@@ -1,1 +1,16 @@
-data/*
+# datos descargados y procesados (se generan solos con `python -m incidencia` o al abrir la app)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# herramientas
+.pytest_cache/
+.ruff_cache/
+.coverage

@@ -1,41 +1,138 @@
-# crime_rate_zmg
+# Incidencia delictiva en México
 
-## Resumen
-Este proyecto tiene la finalidad de proporcionar información actualizada y automatizada de la criminalidad en el área metropolitana de Guadalajara (ZMG), al utilizar los datos abiertos de la incidencia delictiva del Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública y el censo poblacional del INEGI. 
+[![Pruebas](https://github.com/nachovazquez98/crime_rate_zmg/actions/workflows/ci.yml/badge.svg)](https://github.com/nachovazquez98/crime_rate_zmg/actions/workflows/ci.yml)
+[![Licencia: GPL v3](https://img.shields.io/badge/licencia-GPLv3-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
-Se dispone de la información en una interfaz web interactiva donde se puede consultar las estadísticas como la tasa de criminalidad, gráficas y filtrar los delitos con un aumento respecto a una serie de tiempo predeterminada por las estrategias establecidas (1 mes, 6 meses, 1 año, etc.) para graficar los delitos con más aumento de los 10 municipios. Se recalca que se agregaron los atributos del delito como: Bien jurídico afectado, Tipo de delito, Subtipo de delito y Modalidad.
+Aplicación web para consultar y comparar la **incidencia delictiva del fuero común** de las 32 entidades federativas, las 92 metrópolis oficiales (zonas metropolitanas, metrópolis municipales y zonas conurbadas) y los más de 2,400 municipios de México, desde enero de 2015.
 
-## Introducción 
-El 31 de diciembre de 1994, se llevó a cabo una reforma constitucional en la que se creó un concepto nuevo y ampliado de seguridad pública. Esta dejó de ser atributo y responsabilidad exclusiva de las instituciones gubernamentales centrales para convertirse en responsabilidad de los tres órdenes federal, estatal y municipal. El 11 de diciembre de 1995 se publicó la Ley General que establecía las Bases de Coordinación del Sistema Nacional de Seguridad Pública y a partir de estas reformas diversos estados de la República comenzaron a generar ordenamientos jurídicos especiales en materia de seguridad pública, así como consejos consultivos estatales y academias de policía o de cuerpos de seguridad pública.
+Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública (SESNSP) y la población municipal del Consejo Nacional de Población (CONAPO). La aplicación descarga, procesa y actualiza los datos de forma automática; no es necesario descargar archivos manualmente.
 
-La Seguridad Pública es la principal función del Estado que consiste en la protección de las personas y sus propiedades; de las instituciones políticas de las amenazas de violencia física tanto interna como transnacional, de la intimidación, la corrupción o actos de gobierno predatorios. De acuerdo con la Ley General del Sistema Nacional de Seguridad Pública, en México, esta es una función a cargo de los tres órdenes de gobierno que **tiene como fin el salvaguardar la integridad y los derechos de las personas, así como preservar las libertades, el orden y la paz públicos.**
-## Sesgo 
-La forma de medir la criminalidad es dividiendo el número de delitos conocidos entre un determinado número de habitantes (usualmente 100 mil personas). El resultado de esta operación representa el índice de criminalidad de una ciudad o un país determinado. **La metodología para cuantificar la criminalidad es limitada, porque sólo se contabilizan los delitos registrados por las autoridades, quedando fuera aquellos que no son denunciados.**
+El proyecto comenzó como un análisis de la Zona Metropolitana de Guadalajara (ZMG) y ahora cubre todo el país.
 
-Otro problema es la inconsistencia de los registros: no todos los delitos denunciados se registran en las estadísticas finales, ya sea por errores de procedimiento, discrecionalidad o corrupción dentro de los sistemas de procuración y administración de justicia. En un segundo plano, la información obtenida por este medio proporciona una interpretación errónea del problema delictivo al utilizar cifras parciales, lo que imposibilita un diseño adecuado de políticas de atención en la materia. 
+## Características
 
-Una consecuencia negativa adicional, es la erosión de la confianza entre autoridades y ciudadanos. Está  comprobado que los ciudadanos viven constantemente con el temor de ser víctimas de un delito. El miedo al delito, definido como el sentimiento de inseguridad general que tiene la población, es un factor que opera de forma negativa en contra de la información oficial en cuanto a índices delictivos se refiere. La ausencia de denuncias ciudadanas genera lo que se conoce como ‘‘cifra negra’’ u ‘‘oculta’’ de la criminalidad. **Este desconocimiento de la criminalidad real dificulta la planeación de las estrategias para combatir la delincuencia.**
+- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. Los municipios se agrupan por estado o por zona metropolitana; en el segundo caso, el total de la zona sirve como referencia.
+- **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
+- **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
+- **Filtro de delitos.** Tipo, subtipo y modalidad, aplicado en todas las secciones.
+- **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
+- **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
+- **Guía de lectura visible** en cada sección y tablas descargables en formato CSV.
+- **Actualización automática.** Cada 6 horas verifica si el SESNSP publicó datos nuevos.
 
-## Funcionamiento
+## Secciones de la aplicación
 
-1. Ambientación con Python 3.9.7:
-    - Se recomienda crear un ambiente virtual "c:\python39\python.exe -m venv streamlitvenv"
-    - **Referencia**: https://pipenv-fork.readthedocs.io/en/latest/install.html#installing-pipenv
-    - pip install --user pipenv
-    - pipenv shell
-    - pipenv sync
+| Sección | Contenido |
+|---|---|
+| Inicio | Presentación de la herramienta, panorama nacional e instrucciones de uso |
+| Comparar | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual |
+| Evolución en el tiempo | Series mensuales, trimestrales, semestrales o anuales; tendencia y estacionalidad; aportación de cada lugar al total |
+| Tipos de delito | Composición de los delitos de un lugar y variación de cada categoría respecto al año anterior |
+| Delitos al alza | Delitos con mayor aumento en los meses recientes frente al periodo inmediato anterior |
+| Guía y metodología | Fuentes, definiciones, criterios de cálculo y limitaciones |
 
-2. Se descargan desde la página de Datos Abiertos de Incidencia Delictiva las Cifras de Incidencia Delictiva Municipal más nuevas, se guardan en el directorio /data del proyecto, y se escribe el nombre del archivo csv en el archivo **data_extraction** en la línea 22.
-   - https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva
+## Instalación y ejecución local
 
-4. Se ejecuta el archivo **data_extraction.py** y se genera el archivo **file_global_vars.txt**
+Requisitos: Python 3.10 o posterior.
 
-5. streamlit run gui_app.py
+```bash
+git clone https://github.com/nachovazquez98/crime_rate_zmg.git
+cd crime_rate_zmg
+python -m venv .venv
+source .venv/bin/activate          # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
+```
 
-## Referencia
-- Instituto Nacional de Estadística y Geografía. (n.d.). INEGI. Encuesta Nacional de Victimización de Empresas 2020. Retrieved May 16, 2022, from https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/nueva_estruc/702825197889.pdf
-- Alejandro Espinosa, Jonatan Hernández, Rubén Leal, & Gilberto Ramos. (n.d.). Las determinantes del crimen en México. Retrieved May 16, 2022, from http://www.ree.economiatec.com/A1N1/206278.pdf
-- René A. JIMÉNEZ ORNELAS. (n.d.). LA CIFRA NEGRA DE LA DELINCUENCIA EN MÉXICO: SISTEMA DE ENCUESTAS SOBRE VICTIMIZACIÓN. Retrieved May 16, 2022, from https://archivos.juridicas.unam.mx/www/bjv/libros/1/479/17.pdf
+En la primera ejecución, la aplicación descarga los datos del SESNSP y de CONAPO (alrededor de 180 MB; aproximadamente un minuto) y los guarda procesados en la carpeta `data/` (alrededor de 6 MB). Las ejecuciones posteriores abren de inmediato.
 
+## Publicación en Streamlit Community Cloud
 
-- 
+1. Subir el repositorio a GitHub (la rama que se desea publicar debe existir en GitHub).
+2. Entrar a [share.streamlit.io](https://share.streamlit.io) con la cuenta de GitHub y elegir **Create app** › **Deploy a public app from GitHub**.
+3. Indicar el repositorio, la rama y el archivo principal **`app.py`**. En *Advanced settings* se recomienda Python 3.12.
+4. Elegir **Deploy**. La primera visita prepara los datos (aproximadamente un minuto); después, la aplicación responde de inmediato.
+
+Streamlit Community Cloud no conserva archivos cuando la aplicación se reinicia o entra en reposo; en ese caso, los datos se vuelven a descargar automáticamente en la siguiente visita.
+
+## Actualización de datos desde la terminal
+
+```bash
+python -m incidencia               # descarga solo si el SESNSP publicó datos nuevos
+python -m incidencia --forzar      # vuelve a descargar y procesar todo
+python -m incidencia --revisar     # solo indica si hay una versión nueva
+python -m incidencia --local archivo1.zip archivo2.zip   # procesa archivos del SESNSP ya descargados
+python -m incidencia --metropolis  # regenera el catálogo de metrópolis desde datos.gob.mx
+```
+
+Estos comandos permiten programar la actualización en un servidor (por ejemplo, con `cron`). La variable de entorno `INCIDENCIA_DATOS` cambia la carpeta donde se guardan los datos procesados (por omisión, `data/`).
+
+## Estructura del proyecto
+
+```
+├── app.py                     Punto de entrada de Streamlit
+├── incidencia/                Paquete de la aplicación
+│   ├── descarga.py            Descarga y lectura de SESNSP, CONAPO y metrópolis; línea de comandos
+│   ├── procesamiento.py       Carga de datos, unidades de análisis, series, tasas y tablas
+│   ├── componentes.py         Gráficas, controles y textos compartidos
+│   ├── barra_lateral.py       Nivel de análisis, selección y filtro de delito
+│   ├── app.py                 Navegación entre secciones
+│   ├── paginas/               Una función `pagina` por sección
+│   └── catalogos/
+│       └── metropolis_2020.csv   Delimitación Metrópolis de México 2020
+├── tests/                     Pruebas automáticas con datos sintéticos (sin internet)
+├── docs/                      Metodología y arquitectura
+├── requirements.txt           Dependencias
+└── pyproject.toml             Metadatos del paquete y configuración de herramientas
+```
+
+## Pruebas
+
+```bash
+pip install -r requirements.txt pytest ruff
+pytest              # 41 pruebas; generan datos sintéticos y no requieren internet
+ruff check .
+```
+
+Las pruebas también se ejecutan en GitHub Actions con Python 3.10 y 3.12 en cada cambio.
+
+## Documentación
+
+- [Metodología](docs/metodologia.md): fuentes, definiciones, cálculos, criterios y limitaciones.
+- [Arquitectura](docs/arquitectura.md): flujo de datos, formato de los archivos procesados y guía para modificar la aplicación.
+- [Guía para contribuir](CONTRIBUTING.md) y [registro de cambios](CHANGELOG.md).
+
+## Fuentes de datos
+
+- **Delitos:** [Datos abiertos de incidencia delictiva del SESNSP](https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva), cifras municipales del fuero común.
+- **Población:** CONAPO, [Reconstrucción y proyecciones de la población de los municipios de México 1990-2040](https://www.gob.mx/conapo/documentos/reconstruccion-y-proyecciones-de-la-poblacion-de-los-municipios-de-mexico-1990-2040).
+- **Zonas metropolitanas:** SEDATU, CONAPO e INEGI, [Metrópolis de México 2020](https://www.datos.gob.mx/dataset/metropolis_mexico_2020) ([documento](https://www.gob.mx/cms/uploads/sedatu/MM2020_06022024.pdf)).
+
+## Limitaciones principales
+
+- Las cifras corresponden a delitos denunciados que derivaron en una carpeta de investigación. Según la [ENVIPE 2026 del INEGI](https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/envipe/ENVIPE2026_CP.pdf), el 93.4 % de los delitos ocurridos en 2025 no se denunció o no se investigó (*cifra oculta*).
+- En enero de 2026 el SESNSP adoptó la metodología RNID; algunos delitos cambiaron de denominación o se desagregaron.
+- Los registros sin municipio especificado (alrededor del 0.4 % del total nacional) se excluyen.
+
+El detalle se encuentra en la [metodología](docs/metodologia.md) y en la sección *Guía y metodología* de la aplicación.
+
+## Contribuir
+
+Las contribuciones son bienvenidas. La [guía para contribuir](CONTRIBUTING.md) describe cómo preparar el entorno, ejecutar las pruebas y proponer cambios. Los errores y sugerencias pueden reportarse en [Issues](https://github.com/nachovazquez98/crime_rate_zmg/issues).
+
+## Licencia
+
+Distribuido bajo la [Licencia Pública General de GNU, versión 3](LICENSE).
+
+## Contacto
+
+Para dudas, comentarios o sugerencias: ignacio.vperez@alumnos.udg.mx
+
+## Referencias
+
+- Instituto Nacional de Estadística y Geografía (2026). *Encuesta Nacional de Victimización y Percepción sobre Seguridad Pública (ENVIPE) 2026*. https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/envipe/ENVIPE2026_CP.pdf
+- Instituto Nacional de Estadística y Geografía. *Encuesta Nacional de Victimización de Empresas 2020*. https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/nueva_estruc/702825197889.pdf
+- SEDATU, CONAPO e INEGI (2024). *Metrópolis de México 2020*. https://www.gob.mx/cms/uploads/sedatu/MM2020_06022024.pdf
+- Espinosa, A., Hernández, J., Leal, R. y Ramos, G. *Las determinantes del crimen en México*. http://www.ree.economiatec.com/A1N1/206278.pdf
+- Jiménez Ornelas, R. A. *La cifra negra de la delincuencia en México: sistema de encuestas sobre victimización*. https://archivos.juridicas.unam.mx/www/bjv/libros/1/479/17.pdf

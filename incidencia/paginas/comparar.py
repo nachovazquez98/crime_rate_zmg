@@ -1,0 +1,122 @@
+"""Página Comparar: ranking de todas las unidades del nivel elegido."""
+import pandas as pd
+import streamlit as st
+
+from incidencia import componentes as ui
+from incidencia import procesamiento as dp
+
+ORDEN = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos", "Cambio % respecto al año anterior": "cambio_pct"}
+FORMATOS = {"tasa": ",.0f", "delitos": ",.0f", "cambio_pct": "+,.1f"}
+MAXIMO_GRAFICA = 40
+
+
+def pagina(d: dp.Datos, ctx) -> None:
+    if ctx is None:
+        st.title("Comparar")
+        ui.pedir_estado()
+        return
+    st.title(f"Comparar {ctx.plural}")
+    ui.subtitulo(d, ctx)
+    ui.nota_lectura(
+        f"- Cada barra representa un {ctx.singular}. La **línea negra punteada** corresponde a la referencia "
+        f"(**{ctx.referencia.nombre}**); las barras que la rebasan se ubican por encima de ella.\n"
+        "- **Tasa por 100 mil habitantes:** delitos divididos entre la población y multiplicados por 100,000. "
+        "Es el indicador adecuado para comparar lugares de distinto tamaño; el número absoluto de delitos "
+        "favorece a los lugares más poblados.\n"
+        "- **Cambio %:** variación del periodo elegido respecto a los mismos meses del año anterior (rojo: "
+        "aumento; verde: disminución).\n"
+        "- Las barras en azul intenso corresponden a la selección de la barra lateral.\n"
+        "- Los lugares con poca población pueden registrar tasas elevadas con pocos delitos; el control "
+        "**Población mínima** permite excluirlos.")
+
+    c1, c2, c3 = st.columns([1.1, 1.8, 1.1])
+    opciones = dp.opciones_ventana(d)
+    ui.inicial("p_comp_ventana", dp.ULTIMOS_12)
+    if st.session_state["p_comp_ventana"] not in opciones:
+        st.session_state["p_comp_ventana"] = dp.ULTIMOS_12
+    opcion = c1.selectbox("Periodo", opciones, key="p_comp_ventana",
+                          help="Últimos 12 meses publicados o un año completo.")
+    ui.inicial("p_comp_orden", "Tasa por 100 mil hab.")
+    orden = c2.radio("Ordenar por", list(ORDEN), key="p_comp_orden", horizontal=True, help=ui.AYUDA_TASA)
+    minimo = 0
+    if ctx.nivel != "Estados":
+        ui.inicial("p_comp_minimo", 0)
+        minimo = c3.select_slider("Población mínima", [0, 10_000, 50_000, 100_000, 500_000, 1_000_000],
+                                  key="p_comp_minimo", format_func=lambda v: f"{v:,}",
+                                  help="Excluye los lugares con menos habitantes que el valor indicado.")
+
+    columna = ORDEN[orden]
+    tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
+    referencia = tabla.loc[ctx.referencia.nombre]
+    tabla = tabla.drop(ctx.referencia.nombre)
+    tabla = tabla[tabla["poblacion"].fillna(0) >= minimo] if minimo else tabla
+    tabla = tabla.sort_values(columna, ascending=False, na_position="last")
+    tabla.insert(0, "posicion", range(1, len(tabla) + 1))
+
+    st.caption(f"Periodo: {dp.texto_ventana(d, opcion)}.")
+    _resumen_extremos(tabla, referencia, columna, orden, ctx)
+
+    mostrar = tabla
+    if len(tabla) > MAXIMO_GRAFICA:
+        ui.inicial("p_comp_todos", False)
+        if not st.toggle(f"Mostrar los {len(tabla)} en la gráfica", key="p_comp_todos"):
+            mostrar = tabla.head(MAXIMO_GRAFICA)
+            st.caption(f"La gráfica muestra los primeros {MAXIMO_GRAFICA}; la tabla inferior incluye todos.")
+    ui.barras_ranking(mostrar, columna, orden, ctx.seleccion, (ctx.referencia.nombre, referencia[columna]),
+                      FORMATOS[columna])
+    if columna == "cambio_pct" and d.cambio_metodologia is not None and ctx.ids is not None:
+        st.caption("Si el periodo incluye enero de 2026, algunas variaciones pueden deberse a la nueva "
+                   "metodología del SESNSP y no a un cambio real.")
+
+    _tabla(tabla, referencia, ctx, d)
+
+
+def _resumen_extremos(tabla: pd.DataFrame, referencia: pd.Series, columna: str, orden: str, ctx) -> None:
+    validos = tabla.dropna(subset=[columna])
+    if validos.empty:
+        return
+    formato = FORMATOS[columna]
+    sufijo = " %" if columna == "cambio_pct" else ""
+    mayor, menor = validos.iloc[0], validos.iloc[-1]
+    texto = (f"**Valor más alto:** {mayor.name} ({format(mayor[columna], formato)}{sufijo}) · "
+             f"**Valor más bajo:** {menor.name} ({format(menor[columna], formato)}{sufijo})")
+    if pd.notna(referencia[columna]):
+        encima = int((validos[columna] > referencia[columna]).sum())
+        texto += (f" · **{ctx.referencia.nombre}:** {format(referencia[columna], formato)}{sufijo} "
+                  f"({encima} de {len(validos)} {ctx.plural} por encima)")
+    st.markdown(texto)
+
+
+def _tabla(tabla: pd.DataFrame, referencia: pd.Series, ctx, d: dp.Datos) -> None:
+    vista = tabla.reset_index()
+    columnas = ["posicion", "nombre"]
+    if ctx.nivel == "Zonas metropolitanas":
+        columnas += ["tipo", "entidad"]
+    elif ctx.nivel == "Municipios":
+        metro = dp.metropoli_de(d)
+        vista["metropoli"] = [metro.get(ctx.unidad(n).cves[0], "—") for n in vista["nombre"]]
+        columnas += ["metropoli"]
+    columnas += ["poblacion", "delitos", "tasa", "cambio_pct"]
+    vista = vista[columnas]
+    maximo = float(vista["tasa"].max()) if vista["tasa"].notna().any() else 1.0
+    st.markdown("**Tabla completa**")
+    st.dataframe(
+        vista, hide_index=True,
+        column_config={
+            "posicion": st.column_config.NumberColumn("#", format="%d", width="small"),
+            "nombre": st.column_config.TextColumn(ctx.singular.capitalize()),
+            "tipo": st.column_config.TextColumn("Tipo"),
+            "entidad": st.column_config.TextColumn("Entidad"),
+            "metropoli": st.column_config.TextColumn("Zona metropolitana",
+                                                     help="Metrópoli oficial (2020) a la que pertenece"),
+            "poblacion": st.column_config.NumberColumn("Población", format="%.0f"),
+            "delitos": st.column_config.NumberColumn("Delitos", format="%.0f"),
+            "tasa": st.column_config.ProgressColumn("Tasa por 100 mil hab.", format="%.0f", min_value=0,
+                                                    max_value=maximo, help=ui.AYUDA_TASA),
+            "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f",
+                                                        help="Respecto a los mismos meses del año anterior"),
+        })
+    st.caption(f"Referencia ({ctx.referencia.nombre}): {referencia['delitos']:,.0f} delitos, tasa "
+               f"{referencia['tasa']:,.0f} por 100 mil hab."
+               + (f", cambio {referencia['cambio_pct']:+.1f} %." if pd.notna(referencia["cambio_pct"]) else "."))
+    ui.boton_csv(vista, f"comparar_{ctx.plural.replace(' ', '_')}", indice=False)

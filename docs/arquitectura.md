@@ -1,0 +1,91 @@
+# Arquitectura
+
+Guía técnica para entender y modificar la aplicación.
+
+## Flujo de datos
+
+```mermaid
+flowchart LR
+    A[Página de datos abiertos del SESNSP] -->|enlaces vigentes| B[descarga.py]
+    C[CONAPO: proyecciones municipales] --> B
+    B -->|parquet + metadata.json| D[(data/)]
+    E[catalogos/metropolis_2020.csv] --> F
+    D --> F[procesamiento.py<br/>cargar_datos]
+    F --> G[barra_lateral.py<br/>Contexto]
+    G --> H[paginas/*.py]
+    F --> H
+    I[componentes.py] --> H
+```
+
+1. `descarga.py` encuentra los archivos vigentes del SESNSP, los descarga, los convierte a formato largo y guarda los resultados en `data/`. También descarga la población de CONAPO cuando no existe o cuando se fuerza la descarga.
+2. `procesamiento.cargar_datos` lee `data/`, excluye los registros sin municipio especificado, interpola la población mensual y carga el catálogo de metrópolis. El resultado (`Datos`) se guarda en caché con `st.cache_resource` y se renueva cuando cambia la marca de descarga.
+3. `barra_lateral.barra_lateral` construye un `Contexto` con el nivel de análisis, las unidades, la referencia, la selección y el filtro de delito.
+4. Cada página recibe `Datos` y `Contexto` y usa las funciones de `procesamiento` y `componentes`.
+
+## Módulos
+
+| Módulo | Responsabilidad |
+|---|---|
+| `app.py` (raíz) | Configura la página de Streamlit y llama a `incidencia.app.main` |
+| `incidencia/app.py` | Descarga inicial, actualización automática, carga de datos y navegación (`st.navigation`) |
+| `incidencia/barra_lateral.py` | Controles de la barra lateral y botón de actualización |
+| `incidencia/descarga.py` | Descarga, lectura (incluido Deflate64), validación y guardado atómico; línea de comandos (`python -m incidencia`) |
+| `incidencia/procesamiento.py` | Clases `Datos`, `Unidad` y `Contexto`; series, tasas, rankings, composición y tendencias |
+| `incidencia/componentes.py` | Gráficas (Altair y Matplotlib), métricas, selectores, textos de ayuda y tablas descargables |
+| `incidencia/paginas/` | `inicio`, `comparar`, `evolucion`, `delitos`, `alza` y `guia`; cada una expone `pagina(...)` |
+
+## Datos procesados (`data/`)
+
+| Archivo | Columnas |
+|---|---|
+| `delitos.parquet` | `fecha`, `cve_mun`, `id_delito`, `delitos` (solo valores mayores que cero) |
+| `catalogo_delitos.parquet` | `id_delito`, `bien_juridico`, `tipo`, `subtipo`, `modalidad`, `en_anterior`, `en_rnid` |
+| `municipios.parquet` | `cve_mun`, `cve_ent`, `entidad`, `municipio` |
+| `poblacion.parquet` | `cve_mun`, `anio`, `poblacion` |
+| `metadata.json` | Archivos usados, primer y último mes, fecha del cambio de metodología, fecha de descarga |
+
+Los archivos se escriben primero con extensión `.tmp` y se reemplazan al final; `metadata.json` se escribe en último lugar y marca los datos como completos. Una descarga interrumpida no deja datos a medias. La carpeta puede cambiarse con la variable de entorno `INCIDENCIA_DATOS`.
+
+## Unidades
+
+Una `Unidad` es un nombre y una tupla de claves municipales (`cves`). Un estado, una metrópoli y un municipio se representan igual, por lo que las mismas funciones sirven para todos los niveles. Las series se calculan con una matriz nacional mes × municipio (en caché por filtro de delito) multiplicada por una matriz de pertenencia.
+
+Para agregar una agrupación de municipios adicional (como el AMG de 10 municipios), basta con añadirla a `METROPOLIS_ADICIONALES` en `procesamiento.py`.
+
+## Estado de los controles
+
+- Los valores iniciales se asignan con `componentes.inicial(clave, valor)` en lugar del argumento `value`, para evitar advertencias de Streamlit cuando el valor también se modifica desde `st.session_state`.
+- Las claves de los controles de las páginas empiezan con `p_`. `barra_lateral.conservar_widgets` las vuelve a asignar en cada ejecución para que se conserven al cambiar de sección.
+- Cuando las opciones de un control dependen de la selección (por ejemplo, el lugar en *Tipos de delito*), la página verifica que el valor guardado siga siendo válido antes de dibujar el control.
+- Los botones **Todos**, **Top 10** y **Ninguno** usan `on_click=componentes.poner`.
+
+## Actualización
+
+- `procesamiento.revisar_actualizacion_automatica` compara, cada 6 horas como máximo, los nombres de los archivos publicados con los registrados en `metadata.json`. Si son distintos, descarga los datos nuevos.
+- `procesamiento.descargar_desde_app` muestra el avance y usa un candado para que dos sesiones no descarguen al mismo tiempo.
+- Si la descarga falla, la aplicación conserva los datos anteriores e informa del error.
+
+## Compatibilidad
+
+La aplicación se prueba con Python 3.10 y 3.12, y con Streamlit 1.50 o posterior. Para mantener la compatibilidad:
+
+- No pasar `width=` a `st.altair_chart` (no existe en Streamlit 1.50).
+- Convertir explícitamente a `float64` las columnas que mezclan población y valores faltantes (pandas 3 es más estricto con los tipos).
+- Un `select_slider` de rango requiere el argumento `value`; su elección se guarda en una clave aparte.
+
+## Pruebas
+
+`tests/sinteticos.py` genera archivos con el mismo formato que los del SESNSP (histórico en Windows-1252 y RNID en UTF-8 con BOM) y la tabla de CONAPO, con municipios reales y cifras aleatorias. `tests/conftest.py` los procesa con el mismo flujo que usa la aplicación en una carpeta temporal, sin internet.
+
+- `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces y enlaces de descarga directa.
+- `test_procesamiento.py`: exclusiones, sumas por unidad, tasas, metrópolis, periodos incompletos y tablas.
+- `test_app.py`: la aplicación completa con `streamlit.testing.v1.AppTest` en todos los niveles y secciones.
+
+Las páginas se registran con `st.Page(url_path=...)`; para cambiar de sección en `AppTest` se asigna el hash del `url_path` (ver `tests/test_app.py`).
+
+## Agregar una sección
+
+1. Crear `incidencia/paginas/nueva.py` con una función `pagina(d, ctx)`.
+2. Registrarla en el diccionario `paginas` de `incidencia/app.py` con `st.Page(..., url_path="nueva")`.
+3. Incluir al inicio una `componentes.nota_lectura(...)` con la explicación de la sección.
+4. Agregar el `url_path` a `PAGINAS` en `tests/test_app.py`.

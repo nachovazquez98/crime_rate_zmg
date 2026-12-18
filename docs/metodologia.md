@@ -1,0 +1,99 @@
+# Metodología
+
+Este documento describe el origen de los datos, las definiciones, los cálculos y los criterios que aplica la aplicación. La sección *Guía y metodología* de la aplicación presenta un resumen de este contenido con cifras actualizadas.
+
+## 1. Contexto
+
+El 31 de diciembre de 1994 se llevó a cabo una reforma constitucional en la que se creó un concepto nuevo y ampliado de seguridad pública. Esta dejó de ser atributo y responsabilidad exclusiva de las instituciones gubernamentales centrales para convertirse en responsabilidad de los tres órdenes de gobierno: federal, estatal y municipal. El 11 de diciembre de 1995 se publicó la Ley General que establecía las Bases de Coordinación del Sistema Nacional de Seguridad Pública. A partir de estas reformas, diversos estados de la República comenzaron a generar ordenamientos jurídicos especiales en materia de seguridad pública, así como consejos consultivos estatales y academias de policía o de cuerpos de seguridad pública.
+
+La seguridad pública es la principal función del Estado y consiste en la protección de las personas y sus propiedades, y de las instituciones políticas, frente a las amenazas de violencia física tanto interna como transnacional, la intimidación, la corrupción o los actos de gobierno predatorios. De acuerdo con la Ley General del Sistema Nacional de Seguridad Pública, en México esta es una función a cargo de los tres órdenes de gobierno que tiene como fin salvaguardar la integridad y los derechos de las personas, así como preservar las libertades, el orden y la paz públicos.
+
+### Medición de la criminalidad y sus sesgos
+
+La criminalidad suele medirse dividiendo el número de delitos conocidos entre un determinado número de habitantes (usualmente 100 mil personas). El resultado representa el índice de criminalidad de una ciudad o un país. **Esta metodología es limitada, porque solo contabiliza los delitos registrados por las autoridades y deja fuera aquellos que no se denuncian.**
+
+Otro problema es la inconsistencia de los registros: no todos los delitos denunciados se registran en las estadísticas finales, ya sea por errores de procedimiento, discrecionalidad o corrupción dentro de los sistemas de procuración y administración de justicia. Además, la información obtenida por este medio proporciona una interpretación parcial del problema delictivo, lo que dificulta el diseño de políticas de atención en la materia. Una consecuencia adicional es la erosión de la confianza entre autoridades y ciudadanos.
+
+El miedo al delito, definido como el sentimiento de inseguridad general de la población, opera en contra de la información oficial sobre índices delictivos. La ausencia de denuncias genera la llamada *cifra negra* u *oculta* de la criminalidad. **El desconocimiento de la criminalidad real dificulta la planeación de las estrategias para combatir la delincuencia.**
+
+## 2. Fuentes
+
+| Fuente | Contenido | Uso en la aplicación |
+|---|---|---|
+| [SESNSP, datos abiertos de incidencia delictiva](https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva) | Delitos del fuero común por municipio, mes, bien jurídico, tipo, subtipo y modalidad | Conteos de delitos |
+| [CONAPO, proyecciones municipales 1990-2040](https://www.gob.mx/conapo/documentos/reconstruccion-y-proyecciones-de-la-poblacion-de-los-municipios-de-mexico-1990-2040) | Población a mitad de año por municipio, sexo y grupo de edad | Denominador de las tasas |
+| [SEDATU, CONAPO e INEGI, Metrópolis de México 2020](https://www.datos.gob.mx/dataset/metropolis_mexico_2020) | 92 metrópolis y sus 421 municipios | Agrupación de municipios en metrópolis |
+
+**Descarga automática.** El SESNSP cambia cada mes los enlaces de sus archivos, por lo que la aplicación lee la página de datos abiertos y selecciona los enlaces cuyo texto corresponde a *incidencia delictiva municipal del fuero común (delitos)* desde 2015. Se excluyen los archivos de víctimas, los tableros y los diccionarios. Los archivos se descargan desde SharePoint, se procesan y se eliminan; solo se conservan los datos procesados.
+
+**Formatos.** El archivo histórico 2015-2025 es un CSV en codificación Windows-1252, comprimido con *Deflate64* (método que Python no lee de forma nativa; se usa el paquete `inflate64`). El archivo 2026 (metodología RNID) es un CSV en UTF-8 con BOM. La aplicación detecta la codificación y valida que el archivo tenga las 21 columnas esperadas (año, clave y nombre de entidad, clave y nombre de municipio, bien jurídico, tipo, subtipo, modalidad y los doce meses).
+
+**Último mes publicado.** El archivo del año en curso trae en cero los meses aún no publicados. El último mes con datos se define como el último mes cuyo total nacional es mayor que cero.
+
+**Catálogo de metrópolis.** La delimitación de 2020 no cambia hasta la siguiente publicación oficial, por lo que el catálogo se incluye en el repositorio (`incidencia/catalogos/metropolis_2020.csv`). Se regenera con `python -m incidencia --metropolis` mediante la API de datos.gob.mx.
+
+## 3. Definiciones
+
+- **Incidencia delictiva:** presunta ocurrencia de delitos registrados en carpetas de investigación iniciadas por las fiscalías o procuradurías de las entidades federativas.
+- **Carpeta de investigación:** expediente que abre el Ministerio Público al recibir una denuncia. Una carpeta puede incluir más de un delito y más de una víctima.
+- **Fuero común:** delitos que investigan las fiscalías estatales. Los delitos del fuero federal no se incluyen.
+- **Clasificación del delito:** bien jurídico afectado › tipo › subtipo › modalidad. Ejemplo: *El patrimonio* › *Robo* › *Robo de vehículo automotor* › *Con violencia*.
+- **Metrópoli** (Metrópolis de México 2020): conjunto de municipios con 50 mil habitantes o más y alta integración física o funcional. Tipos:
+  - *Zona metropolitana* (48): varios municipios que suman 200 mil habitantes o más, en torno a una localidad de al menos 100 mil.
+  - *Metrópoli municipal* (22): un municipio de 300 mil habitantes o más que no forma parte de una zona metropolitana.
+  - *Zona conurbada* (22): municipios integrados en torno a una localidad de 50 mil a 100 mil habitantes.
+
+## 4. Unidades de análisis
+
+Todos los cálculos se realizan sobre *unidades*: conjuntos de municipios que se suman.
+
+| Nivel | Unidades | Referencia |
+|---|---|---|
+| Estados | 32 entidades federativas | Nacional |
+| Zonas metropolitanas | 92 metrópolis oficiales, más la agrupación adicional *Guadalajara (AMG, 10 municipios)* | Nacional |
+| Municipios por estado | Municipios de la entidad elegida | Total del estado |
+| Municipios por zona metropolitana | Municipios de la metrópoli elegida | Total de la metrópoli |
+
+**Área Metropolitana de Guadalajara.** La zona metropolitana oficial de Guadalajara tiene 7 municipios. Se conserva además la definición estatal de 10 municipios (se suman Acatlán de Juárez, Ixtlahuacán de los Membrillos y Zapotlanejo), con la que inició este proyecto.
+
+**Municipios nuevos.** Villa de Pozos (San Luis Potosí), Eldorado y Juan José Ríos (Sinaloa) se crearon después de la proyección de CONAPO. Sus delitos se suman al total de su estado; Villa de Pozos y Eldorado se suman también a la metrópoli de su municipio de origen (San Luis Potosí y Culiacán, respectivamente). No se calcula su tasa.
+
+## 5. Cálculos
+
+**Población mensual.** CONAPO publica la población a mitad de año (1 de julio). La población de cada mes se obtiene por interpolación lineal entre años. La población de una unidad es la suma de sus municipios con población disponible.
+
+**Tasa por 100 mil habitantes.**
+
+```
+tasa = delitos del periodo / población promedio del periodo × 100,000
+```
+
+En los rankings se usa un periodo de 12 meses, por lo que la tasa es anual. En *Delitos al alza*, la tasa corresponde al periodo reciente elegido (1, 3, 6 o 12 meses) y no se anualiza.
+
+**Agregación por periodo.** Las series mensuales se agregan por trimestre, semestre o año sumando los delitos y promediando la población. El último periodo se omite si no tiene todos sus meses publicados.
+
+**Periodos de comparación (Comparar y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
+
+```
+cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / delitos del mismo periodo un año antes × 100
+```
+
+**Delitos al alza.** Para cada unidad y categoría de delito se comparan los *n* meses más recientes con los *n* meses inmediatamente anteriores (*n* = 1, 3, 6 o 12). Se conservan las combinaciones con al menos el mínimo de delitos indicado en alguno de los dos periodos. Las combinaciones sin delitos en el periodo anterior se omiten porque su cambio porcentual no puede calcularse. La ventana inicial es la más larga que no incluye el cambio de metodología.
+
+**Tendencia y estacionalidad.** Descomposición aditiva de la serie mensual con periodo de 12 meses (`statsmodels.tsa.seasonal.seasonal_decompose`, con extrapolación de la tendencia en los extremos). Requiere al menos 24 meses de datos.
+
+## 6. Criterios y limitaciones
+
+- **Cifra oculta.** Según la [ENVIPE 2026 del INEGI](https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/envipe/ENVIPE2026_CP.pdf), el 93.4 % de los delitos ocurridos en 2025 no se denunció o no se investigó. Las cifras sirven para comparar lugares y tendencias, no para conocer el total de delitos ocurridos.
+- **Cambio de metodología (RNID).** Desde enero de 2026 el SESNSP publica con la metodología del Registro Nacional de Incidencia Delictiva ([nota metodológica](https://www.gob.mx/cms/uploads/attachment/file/1059821/Nota_metodol_gica_comparaci_n_hist_rica_RNID.pdf), [manual](https://www.gob.mx/cms/uploads/attachment/file/1058582/Manual_metodol_gico_RNID_V1.0_VF__2_.pdf)). La aplicación une la serie histórica y la nueva y señala el cambio con una línea punteada. Algunos delitos cambiaron de posición en la clasificación; por ejemplo, *Violación simple* y *Violación equiparada* eran tipos de delito y ahora son subtipos de *Violación*. El selector de delitos indica las categorías que existen solo antes o solo después del cambio. Si dos archivos contienen el mismo año, se conserva el del archivo más reciente.
+- **Registros sin municipio especificado.** Las claves *No especificado* y *Otros municipios* (terminación 990-999) se excluyen. Representan alrededor del 0.4 % del total nacional, con mayor peso en algunos estados (por ejemplo, Oaxaca). Por ello, los totales estatales pueden ser ligeramente menores que los oficiales; la aplicación muestra el porcentaje excluido.
+- **Población.** Las proyecciones de CONAPO están conciliadas con los censos y pueden diferir ligeramente del Censo de Población y Vivienda 2020.
+- **Lugares con poca población.** Pocos delitos pueden producir tasas muy altas. La sección *Comparar* incluye un filtro de población mínima.
+
+## 7. Referencias
+
+- Instituto Nacional de Estadística y Geografía (2026). *Encuesta Nacional de Victimización y Percepción sobre Seguridad Pública (ENVIPE) 2026*.
+- Instituto Nacional de Estadística y Geografía. *Encuesta Nacional de Victimización de Empresas 2020*.
+- SEDATU, CONAPO e INEGI (2024). *Metrópolis de México 2020*.
+- Espinosa, A., Hernández, J., Leal, R. y Ramos, G. *Las determinantes del crimen en México*.
+- Jiménez Ornelas, R. A. *La cifra negra de la delincuencia en México: sistema de encuestas sobre victimización*.

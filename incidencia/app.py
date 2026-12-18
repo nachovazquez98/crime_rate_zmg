@@ -1,0 +1,47 @@
+"""Arma la app: descarga inicial, carga de datos, barra lateral y navegación entre páginas.
+
+Se ejecuta desde ``app.py`` en la raíz del proyecto (``streamlit run app.py``).
+"""
+import streamlit as st
+
+from incidencia import descarga as dx
+from incidencia import procesamiento as dp
+from incidencia.barra_lateral import barra_lateral, conservar_widgets, info_datos
+from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio
+
+
+def main() -> None:
+    if not dx.datos_disponibles():
+        st.title("Incidencia delictiva en México")
+        st.markdown("Herramienta de consulta y comparación de la incidencia delictiva de los estados, zonas "
+                    "metropolitanas y municipios de México, con datos abiertos del SESNSP y de CONAPO.")
+        st.info("Preparación de los datos: se descargan y procesan las cifras oficiales del SESNSP y de CONAPO "
+                "(alrededor de 180 MB). El proceso tarda aproximadamente un minuto; las consultas posteriores "
+                "utilizan los datos ya preparados.", icon=":material/download:")
+        if dp.descargar_desde_app():
+            st.rerun()
+        st.stop()
+
+    dp.revisar_actualizacion_automatica()
+    d = dp.cargar_datos(dx.marca_datos())
+    conservar_widgets()
+
+    contexto: dict = {}
+    paginas = {
+        "inicio": st.Page(lambda: inicio.pagina(d, paginas), title="Inicio", icon=":material/home:",
+                          url_path="inicio", default=True),
+        "comparar": st.Page(lambda: comparar.pagina(d, contexto["ctx"]), title="Comparar",
+                            icon=":material/leaderboard:", url_path="comparar"),
+        "evolucion": st.Page(lambda: evolucion.pagina(d, contexto["ctx"]), title="Evolución en el tiempo",
+                             icon=":material/show_chart:", url_path="evolucion"),
+        "delitos": st.Page(lambda: delitos.pagina(d, contexto["ctx"]), title="Tipos de delito",
+                           icon=":material/category:", url_path="tipos-de-delito"),
+        "alza": st.Page(lambda: alza.pagina(d, contexto["ctx"]), title="Delitos al alza",
+                        icon=":material/trending_up:", url_path="delitos-al-alza"),
+        "guia": st.Page(lambda: guia.pagina(d), title="Guía y metodología", icon=":material/menu_book:",
+                        url_path="guia"),
+    }
+    navegacion = st.navigation(list(paginas.values()))
+    contexto["ctx"] = barra_lateral(d)
+    info_datos(d)
+    navegacion.run()
