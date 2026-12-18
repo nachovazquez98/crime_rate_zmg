@@ -21,7 +21,8 @@ def pagina(d: dp.Datos, ctx) -> None:
         "Delitos al alza",
         "Esta sección identifica **los delitos que más aumentaron recientemente** en cada lugar. Compara los meses "
         "más recientes con el mismo número de meses inmediatamente anteriores (por ejemplo, los últimos 3 meses "
-        "contra los 3 previos) y ordena los resultados del mayor al menor aumento. Sirve como alerta temprana.")
+        "contra los 3 previos) y ordena los resultados del mayor al menor aumento. Constituye un indicador de "
+        "alerta temprana.")
     if ctx is None:
         ui.pedir_estado()
         return
@@ -70,7 +71,7 @@ def pagina(d: dp.Datos, ctx) -> None:
     if dp.ventana_cruza_cambio(d, meses):
         st.warning(f"Los periodos comparados incluyen el cambio de metodología del SESNSP "
                    f"({dp.mes_texto(d.cambio_metodologia)}). Algunos delitos cambiaron de denominación o se "
-                   "desagregaron, por lo que pueden aparecer aumentos o disminuciones que no son reales.",
+                   "desagregaron; en consecuencia, pueden aparecer aumentos o disminuciones que no son reales.",
                    icon=":material/warning:")
 
     tabla, sin_base = dp.tabla_tendencia(d, unidades, nivel, meses, int(minimo), ctx.ids)

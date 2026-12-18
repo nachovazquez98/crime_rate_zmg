@@ -10,13 +10,13 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 
 ## Características
 
-- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli sirve como referencia. El comportamiento es el mismo en los 32 estados.
+- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
 - **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
 - **Filtro de delitos.** Tipo, subtipo y modalidad, aplicado en todas las secciones.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
-- **Explicaciones visibles.** Cada sección indica al inicio lo que muestra y para qué sirve; cada opción tiene debajo una descripción breve, y cada gráfica, un recuadro de lectura de los resultados. Las tablas se descargan en formato CSV.
+- **Explicaciones visibles.** Cada sección describe al inicio su contenido y su utilidad; cada opción tiene debajo una descripción breve, y cada gráfica, un recuadro de lectura de los resultados. Las tablas se descargan en formato CSV.
 - **Actualización automática.** El SESNSP publica cifras nuevas cada mes; la aplicación verifica, como máximo cada 6 horas y mientras recibe visitas, si hay datos nuevos y los descarga sin intervención (detalle en la [metodología](docs/metodologia.md#2-fuentes)).
 
 ## Secciones de la aplicación
@@ -54,7 +54,7 @@ En la primera ejecución, la aplicación descarga los datos del SESNSP y de CONA
 3. Indicar el repositorio, la rama y el archivo principal **`app.py`**. En *Advanced settings* se recomienda Python 3.12.
 4. Elegir **Deploy**. La primera visita prepara los datos (aproximadamente un minuto); después, la aplicación responde de inmediato.
 
-Streamlit Community Cloud no conserva archivos cuando la aplicación se reinicia o entra en reposo; en ese caso, los datos se vuelven a descargar automáticamente en la siguiente visita.
+Streamlit Community Cloud no conserva archivos al reiniciarse la aplicación o al entrar en reposo; en ese caso, los datos se vuelven a descargar automáticamente en la siguiente visita.
 
 ## Actualización de datos desde la terminal
 

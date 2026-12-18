@@ -16,8 +16,8 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.encabezado(
         "Evolución en el tiempo",
         "Esta sección muestra **la evolución de los delitos desde 2015** en los lugares elegidos en la barra "
-        "lateral. Sirve para saber si los delitos aumentan o disminuyen, comparar la trayectoria de varios lugares "
-        "y detectar meses o años atípicos.")
+        "lateral. Permite identificar aumentos y disminuciones, comparar la trayectoria de varios lugares y "
+        "detectar meses o años atípicos.")
     if ctx is None:
         ui.pedir_estado()
         return
@@ -60,7 +60,8 @@ def _comparar(d: dp.Datos, ctx) -> None:
         ui.explicar("Arrastre los extremos para limitar el periodo de la gráfica.", c4)
         ui.inicial("p_evo_referencia", True)
         con_referencia = c5.checkbox("Incluir la referencia", key="p_evo_referencia")
-        ui.explicar(f"Agrega **{ctx.referencia.nombre}** como {ui.LINEA_REFERENCIA}.", c5)
+        ui.explicar(f"Agrega **{ctx.referencia.nombre}** a la gráfica, representada con una "
+                    f"{ui.LINEA_REFERENCIA}.", c5)
 
     unidades = list(ctx.seleccionadas) + ([ctx.referencia] if con_referencia else [])
     conteos, poblacion = dp.series(d, unidades, ctx.ids)
@@ -111,10 +112,11 @@ def _tendencia(d: dp.Datos, ctx) -> None:
     st.subheader(f"Tendencia y estacionalidad: {nombre}")
     ui.nota_lectura(
         "La serie mensual se separa en tres partes:\n"
-        "- **Tendencia:** la dirección general, sin los altibajos de cada mes. Indica si los delitos van en "
-        "aumento o en descenso.\n"
+        "- **Tendencia:** la dirección general, sin los altibajos de cada mes. Indica un aumento o un descenso "
+        "sostenido de los delitos.\n"
         "- **Estacionalidad:** el patrón que se repite cada año (por ejemplo, meses con más robos).\n"
-        "- **Residual:** lo que no explican las dos anteriores, como picos o caídas fuera de lo común.")
+        "- **Residual:** la variación no explicada por los dos componentes anteriores; por ejemplo, picos o "
+        "caídas fuera de lo común.")
     if ui.INDICADORES[indicador] == "tasa" and con_poblacion:
         serie = conteos[nombre] / poblacion[nombre] * 100_000
         ui.descomposicion(serie, "Delitos por 100 mil hab. (mensual)", d.cambio_metodologia, "tendencia_tasa", 2)

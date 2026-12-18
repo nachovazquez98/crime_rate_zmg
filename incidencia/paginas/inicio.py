@@ -6,16 +6,16 @@ from incidencia import procesamiento as dp
 
 SECCIONES = [
     ("comparar", "Comparar lugares",
-     "Ordena todos los estados, metrópolis o municipios de mayor a menor. Sirve para identificar los lugares con "
+     "Ordena todos los estados, metrópolis o municipios de mayor a menor. Permite identificar los lugares con "
      "más y menos delitos y compararlos con el total nacional, estatal o metropolitano."),
     ("evolucion", "Evolución en el tiempo",
-     "Muestra la trayectoria de los delitos desde 2015. Sirve para saber si aumentan o disminuyen y para comparar "
+     "Muestra la trayectoria de los delitos desde 2015. Permite identificar aumentos y disminuciones y comparar "
      "la tendencia de varios lugares."),
     ("delitos", "Tipos de delito",
-     "Muestra los delitos que más se registran en un lugar. Sirve para conocer la composición de la delincuencia "
+     "Muestra los delitos que más se registran en un lugar. Permite conocer la composición de la delincuencia "
      "y la variación de cada delito frente al año anterior."),
     ("alza", "Delitos al alza",
-     "Lista los delitos que más aumentaron en los meses recientes. Sirve como alerta temprana."),
+     "Lista los delitos que más aumentaron en los meses recientes. Constituye un indicador de alerta temprana."),
     ("guia", "Guía y metodología",
      "Explica el origen de los datos, los conceptos utilizados y las limitaciones de las cifras."),
 ]
@@ -45,8 +45,8 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
         "2. **Lugares para las gráficas:** elegir los lugares que aparecerán en las gráficas. Los botones "
         "**Todos**, **Top 10** y **Ninguno** agilizan la elección.\n"
         "3. **Delito (opcional):** dejar «Todos los delitos» o elegir un delito en particular.\n\n"
-        "Después, abrir una sección del menú superior. Cada sección explica al inicio lo que muestra y cada "
-        "opción indica debajo lo que hace.")
+        "Después, abrir una sección del menú superior. Cada sección describe al inicio su contenido y cada "
+        "opción incluye debajo una explicación breve.")
     st.info("**Ejemplo.** Para comparar los municipios de la zona metropolitana de Monterrey en homicidio doloso: "
             "en el paso 1 elegir **Municipios** y el estado **Nuevo León** (su zona metropolitana, Monterrey, se "
             "elige automáticamente con sus municipios); en el paso 3 elegir **Homicidio** › **Homicidio doloso**; "
@@ -70,7 +70,7 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
         "- **Cambio porcentual:** aumento (positivo) o disminución (negativo) respecto al mismo periodo del año "
         "anterior.\n"
         "- **Referencia:** el total con el que se compara cada lugar (nacional, estatal o metropolitano). En las "
-        f"gráficas aparece como una {ui.LINEA_REFERENCIA}.\n"
+        f"gráficas se representa con una {ui.LINEA_REFERENCIA}.\n"
         "- **Zona metropolitana:** conjunto de municipios que forman una misma ciudad, según la delimitación "
         "oficial *Metrópolis de México 2020* (SEDATU, CONAPO e INEGI).")
 

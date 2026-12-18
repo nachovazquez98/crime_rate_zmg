@@ -10,7 +10,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - La referencia de una metrópoli se identifica por su tipo (por ejemplo, «Total zona metropolitana de Guadalajara») para no confundirla con el municipio o el estado del mismo nombre.
 - *Tendencia y estacionalidad* y *Tipos de delito* inician con la referencia en lugar del primer lugar elegido.
 - En *Evolución*, el tipo de gráfica inicial depende de cuántos lugares hay elegidos (mapa de calor si son más de 8) y se recuerda por cada grupo de lugares.
-- La casilla de la referencia dice «Incluir la referencia» y la explicación indica cuál es.
+- La casilla de la referencia dice «Incluir la referencia» y la explicación indica la unidad de referencia.
+- Redacción formal e impersonal en toda la interfaz y en la documentación pública: se sustituyen construcciones coloquiales («sirve para saber», «unos cuantos», «cuando alguien…») por expresiones técnicas («permite identificar», «un número reducido», «durante el uso…»).
 
 ### Corregido
 

@@ -18,9 +18,8 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.encabezado(
         "Comparar lugares",
         f"Esta sección ordena **{ctx.g('todos los', 'todas las') if ctx else 'todos los'} {plural}** de mayor a "
-        "menor según el indicador que se elija. Sirve para identificar los lugares con más y menos delitos y para "
-        "saber si cada uno está por encima o por debajo de la referencia (el total nacional, estatal o "
-        "metropolitano).")
+        "menor según el indicador elegido. Permite identificar los lugares con más y menos delitos y determinar "
+        "la posición de cada uno respecto a la referencia (el total nacional, estatal o metropolitano).")
     if ctx is None:
         ui.pedir_estado()
         return
@@ -41,8 +40,8 @@ def pagina(d: dp.Datos, ctx) -> None:
             ui.inicial("p_comp_minimo", 0)
             minimo = c3.select_slider("Población mínima", [0, 10_000, 50_000, 100_000, 500_000, 1_000_000],
                                       key="p_comp_minimo", format_func=lambda v: f"{v:,}")
-            ui.explicar("Oculta los lugares con menos habitantes. En lugares muy pequeños, unos cuantos delitos "
-                        "producen tasas muy altas.", c3)
+            ui.explicar("Oculta los lugares con menos habitantes. En lugares muy pequeños, un número reducido de "
+                        "delitos produce tasas muy altas.", c3)
 
     columna = ORDEN[orden]
     tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
@@ -62,9 +61,9 @@ def pagina(d: dp.Datos, ctx) -> None:
         etiqueta = f"Mostrar {ctx.g('los', 'las')} {len(tabla)} {ctx.plural} en la gráfica"
         if not st.toggle(etiqueta, key="p_comp_todos"):
             mostrar = tabla.head(MAXIMO_GRAFICA)
-            ui.explicar(f"La gráfica muestra {ctx.g('los primeros', 'las primeras')} {MAXIMO_GRAFICA} para que sea "
-                        f"legible; la tabla de abajo {ctx.g('incluye todos', 'incluye todas')}. Active el interruptor "
-                        f"para {ctx.g('verlos todos', 'verlas todas')} en la gráfica.")
+            ui.explicar(f"Por legibilidad, la gráfica muestra {ctx.g('los primeros', 'las primeras')} "
+                        f"{MAXIMO_GRAFICA}; la tabla de abajo {ctx.g('incluye todos', 'incluye todas')}. Active el "
+                        f"interruptor para {ctx.g('verlos todos', 'verlas todas')} en la gráfica.")
     ui.barras_ranking(mostrar, columna, orden, ctx.seleccion, (ctx.referencia.nombre, referencia[columna]),
                       FORMATOS[columna])
     ui.nota_lectura(

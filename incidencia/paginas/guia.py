@@ -119,10 +119,10 @@ def pagina(d: dp.Datos) -> None:
         "- **Zona conurbada (22):** municipios integrados en torno a una ciudad de 50 mil a 100 mil habitantes.\n\n"
         "Todos los estados tienen al menos una metrópoli. En el nivel **Municipios**, al elegir un estado se "
         "elige automáticamente su metrópoli más poblada: sus municipios quedan seleccionados y el total de la "
-        "metrópoli sirve como referencia. Es posible cambiar a otra metrópoli del estado o elegir «Ninguna» para "
-        "comparar con el total del estado. Si la metrópoli abarca varios estados, su total incluye todos sus "
-        "municipios; si está formada por un solo municipio, la referencia es el total del estado. La tabla "
-        "siguiente contiene el catálogo completo.")
+        "metrópoli es la referencia de comparación. Es posible cambiar a otra metrópoli del estado o elegir "
+        "«Ninguna» para comparar con el total del estado. Si la metrópoli abarca varios estados, su total incluye "
+        "todos sus municipios; si está formada por un solo municipio, la referencia es el total del estado. La "
+        "tabla siguiente contiene el catálogo completo.")
     catalogo = d.metropolis.join(d.municipios[["municipio", "entidad"]], on="cve_mun")
     st.dataframe(catalogo, hide_index=True, height=250,
                  column_config={"metropoli": "Metrópoli", "tipo": "Tipo", "cve_mun": "Clave INEGI",
@@ -148,14 +148,15 @@ def pagina(d: dp.Datos) -> None:
     st.subheader("Actualización de los datos")
     st.markdown(
         "- El SESNSP publica cifras nuevas una vez al mes.\n"
-        f"- La aplicación consulta la página del SESNSP como máximo cada {dp.HORAS_ENTRE_REVISIONES} horas. La "
-        "consulta se realiza cuando alguien utiliza la aplicación; no existe un proceso en segundo plano.\n"
+        f"- La aplicación consulta la página del SESNSP con una frecuencia máxima de una vez cada "
+        f"{dp.HORAS_ENTRE_REVISIONES} horas. La consulta se realiza durante el uso de la aplicación; no existe un "
+        "proceso en segundo plano.\n"
         "- Si hay archivos nuevos, la aplicación los descarga y procesa automáticamente (alrededor de 30 "
-        "segundos) y muestra el avance a la persona que la está utilizando. Si no hay cambios, continúa con los "
+        "segundos) y muestra el avance en pantalla. Si no hay cambios, continúa con los "
         "datos actuales.\n"
         "- Si la descarga falla, se conservan los datos anteriores.\n"
-        "- Cuando la aplicación se reinicia en el servidor, los datos se descargan de nuevo y se obtiene la "
-        "versión más reciente.\n"
+        "- Al reiniciarse la aplicación en el servidor, los datos se descargan de nuevo y se obtiene la versión "
+        "más reciente.\n"
         "- El botón **Buscar actualización** de la barra lateral realiza la consulta en cualquier momento.\n"
         f"- **Estado actual:** datos hasta {dp.mes_texto(d.fechas[-1])}; última descarga el "
         f"{d.meta.get('descargado', '').replace('T', ' a las ')}.")
@@ -176,7 +177,7 @@ def pagina(d: dp.Datos) -> None:
         "posición en la clasificación (por ejemplo, *Violación simple* y *Violación equiparada* eran tipos de "
         "delito separados y ahora son subtipos de *Violación*). El selector de delitos señala los que existen "
         "solo en una de las dos series.\n"
-        "- **Delitos sin municipio especificado.** El SESNSP registra algunos delitos como *No especificado* u "
+        "- **Delitos sin municipio especificado.** El SESNSP registra algunos delitos con la clave *No especificado* u "
         f"*Otros municipios*. Estos registros no se muestran ni se suman: representan el "
         f"{d.excluidos_nacional:.2f} % del total nacional, con mayor peso en {principales}. Por ello, los totales "
         "estatales pueden ser ligeramente menores que los oficiales.\n"

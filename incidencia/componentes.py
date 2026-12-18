@@ -102,8 +102,8 @@ def aviso_metodologia(d: dp.Datos) -> None:
         st.caption(
             f"La línea vertical punteada indica {dp.mes_texto(d.cambio_metodologia)}, fecha a partir de la cual "
             "el SESNSP utiliza la metodología del Registro Nacional de Incidencia Delictiva (RNID). Los totales "
-            "son comparables; algunos delitos cambiaron de denominación o se desagregaron, por lo que pueden "
-            "observarse variaciones en esa fecha.")
+            "son comparables; algunos delitos cambiaron de denominación o se desagregaron; en consecuencia, "
+            "pueden observarse variaciones en esa fecha.")
 
 
 def nota_periodo(d: dp.Datos, periodo: str) -> None:

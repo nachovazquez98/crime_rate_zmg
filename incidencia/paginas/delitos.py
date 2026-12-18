@@ -10,7 +10,7 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.encabezado(
         "Tipos de delito",
         "Esta sección muestra **los delitos que más se registran en un lugar**, el porcentaje que representa cada "
-        "uno y su variación frente al año anterior. Sirve para conocer la composición de la delincuencia de un "
+        "uno y su variación frente al año anterior. Permite conocer la composición de la delincuencia de un "
         "lugar y seguir la evolución de cada tipo de delito.")
     if ctx is None:
         ui.pedir_estado()
@@ -62,8 +62,8 @@ def pagina(d: dp.Datos, ctx) -> None:
         "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f"),
     })
     ui.explicar("**Año anterior:** delitos en los mismos meses del año previo · **Cambio %:** positivo si "
-                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) cuando el delito no tuvo "
-                "registros en el año anterior, como ocurre con los delitos que solo existen en la metodología 2026.")
+                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) si el delito no tuvo "
+                "registros en el año anterior; por ejemplo, en los delitos que solo existen en la metodología 2026.")
     ui.boton_csv(vista, "tipos_de_delito", indice=False)
 
     st.subheader(f"Evolución de los principales delitos: {nombre}")

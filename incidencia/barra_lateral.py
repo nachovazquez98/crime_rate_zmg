@@ -136,7 +136,7 @@ def _zona_metropolitana(d: dp.Datos, cve: int, estado: str) -> tuple:
         # Con un solo municipio, el total de la metrópoli sería igual al municipio.
         sb.caption(texto + f"Al tener un solo municipio, la referencia es el total de {estado}.")
         return metro, total_estado
-    texto += f"Sus municipios quedan seleccionados y el total de la {metro.tipo.lower()} sirve como referencia."
+    texto += f"Sus municipios quedan seleccionados y el total de la {metro.tipo.lower()} es la referencia."
     otros = [e for e in metro.entidad.split(", ") if e != estado]
     if otros:
         texto += f" Esta metrópoli incluye además municipios de {_enumerar(otros)}, que se suman a su total."
