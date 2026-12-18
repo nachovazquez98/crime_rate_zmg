@@ -27,6 +27,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
+    ctx = ui.filtro_delito(d, ctx)
 
     alcances = ["Selección", f"{ctx.g('Todos los', 'Todas las')} {ctx.plural}"]
     ui.inicial("p_alza_alcance", alcances[0])
@@ -71,12 +72,17 @@ def pagina(d: dp.Datos, ctx) -> None:
     if dp.ventana_cruza_cambio(d, meses):
         st.warning(f"Los periodos comparados incluyen el cambio de metodología del SESNSP "
                    f"({dp.mes_texto(d.cambio_metodologia)}). Algunos delitos cambiaron de denominación o se "
-                   "desagregaron; en consecuencia, pueden aparecer aumentos o disminuciones que no son reales.",
+                   "desagregaron; en consecuencia, pueden aparecer aumentos o disminuciones que no son reales. "
+                   "Las categorías que existen en una sola de las dos metodologías no se comparan.",
                    icon=":material/warning:")
 
-    tabla, sin_base = dp.tabla_tendencia(d, unidades, nivel, meses, int(minimo), ctx.ids)
+    tabla, sin_base, no_comparables = dp.tabla_tendencia(d, unidades, nivel, meses, int(minimo), ctx.ids)
     if tabla.empty:
-        st.info("Ningún delito cumple el mínimo con los filtros actuales. Reduzca el mínimo de delitos.")
+        if no_comparables:
+            st.info("Las categorías del delito elegido existen en una sola de las dos metodologías y los periodos "
+                    "comparados incluyen el cambio de metodología. Elija un periodo de comparación más corto.")
+        else:
+            st.info("Ningún delito cumple el mínimo con los filtros actuales. Reduzca el mínimo de delitos.")
         return
     tasa = "Tasa del periodo reciente por 100 mil hab."
     vista = tabla.rename(columns={"zona": "Lugar", "delito": "Delito", "previo": "Periodo anterior",
@@ -96,6 +102,9 @@ def pagina(d: dp.Datos, ctx) -> None:
     if sin_base:
         st.caption(f"Se omiten {sin_base} combinaciones sin delitos en el periodo anterior, porque su cambio "
                    "porcentual no puede calcularse.")
+    if no_comparables:
+        st.caption(f"Se omiten {no_comparables} combinaciones de categorías que existen en una sola de las dos "
+                   "metodologías del SESNSP, porque sus periodos no son comparables.")
     ui.boton_csv(vista, "delitos_al_alza", indice=False)
 
     ui.inicial("p_alza_graficas", False)

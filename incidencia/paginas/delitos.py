@@ -1,5 +1,6 @@
 """Página Tipos de delito: qué delitos pesan más en un lugar y cómo han cambiado."""
 import altair as alt
+import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
@@ -16,6 +17,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
+    ctx = ui.filtro_delito(d, ctx)
 
     opciones = [ctx.referencia.nombre, *ctx.seleccion,
                 *[u.nombre for u in ctx.unidades if u.nombre not in ctx.seleccion]]
@@ -39,7 +41,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         opcion = c3.selectbox("Periodo", ventanas, key="p_del_ventana")
         ui.explicar("Los 12 meses más recientes o un año completo.", c3)
     if ctx.ids is not None:
-        st.caption(f"Se desglosa el delito elegido en la barra lateral: **{ctx.delito}**.")
+        st.caption(f"Se desglosa el delito elegido en el recuadro Delito: **{ctx.delito}**.")
 
     unidad = ctx.unidad(nombre)
     tabla = dp.tabla_composicion(d, unidad, nivel, ctx.ids, opcion)
@@ -53,8 +55,9 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.explicar("Cada barra es un delito; la cifra a la derecha es el porcentaje que representa del total. Se "
                 "muestran los 15 más frecuentes; la tabla incluye todos.")
     vista = tabla.reset_index()
+    ancho_delito = min(560, 30 + 7 * int(vista["delito"].str.len().max()))  # para que el nombre se lea completo
     st.dataframe(vista, hide_index=True, column_config={
-        "delito": st.column_config.TextColumn("Delito"),
+        "delito": st.column_config.TextColumn("Delito", width=ancho_delito),
         "delitos": ui.columna_entera("Delitos"),
         "porcentaje": st.column_config.ProgressColumn("% del total", format="%.1f", min_value=0, max_value=100),
         "tasa": st.column_config.NumberColumn("Tasa por 100 mil hab.", format="%.1f"),
@@ -62,8 +65,10 @@ def pagina(d: dp.Datos, ctx) -> None:
         "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f"),
     })
     ui.explicar("**Año anterior:** delitos en los mismos meses del año previo · **Cambio %:** positivo si "
-                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) si el delito no tuvo "
-                "registros en el año anterior; por ejemplo, en los delitos que solo existen en la metodología 2026.")
+                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) si el delito no tuvo registros "
+                "en el año anterior o si la categoría no existe en los dos periodos; por ejemplo, las que se "
+                "registran a partir de la metodología 2026.")
+    _nota_clasificacion_anterior(d, tabla.index, nivel)
     ui.boton_csv(vista, "tipos_de_delito", indice=False)
 
     st.subheader(f"Evolución de los principales delitos: {nombre}")
@@ -74,11 +79,10 @@ def pagina(d: dp.Datos, ctx) -> None:
     vigentes = [c for c in guardadas if c in categorias_todas]
     if len(vigentes) != len(guardadas):  # cambió el delito o el periodo y ya no existen algunas categorías
         st.session_state[clave_cat] = vigentes or categorias_todas[:5]
-    with ui.panel_opciones():
-        c1, c2 = st.columns([2, 1.4])
-        categorias = c1.multiselect("Delitos a graficar", categorias_todas, key=clave_cat)
-        ui.explicar("Inicialmente, los cinco más frecuentes. Se pueden agregar o quitar delitos de la lista.", c1)
-        periodo = ui.selector_periodo("p_del_periodo", contenedor=c2)
+    with ui.panel_opciones():  # a todo el ancho: dentro de columnas la lista oculta los delitos que no caben
+        categorias = st.multiselect("Delitos a graficar", categorias_todas, key=clave_cat)
+        ui.explicar("Inicialmente, los cinco más frecuentes. Se pueden agregar o quitar delitos de la lista.")
+        periodo = ui.selector_periodo("p_del_periodo")
     conteos = dp.conteos_por_categoria(d, unidad, nivel, ctx.ids)[categorias]
     poblacion = dp.poblacion_unidad(d, unidad)
     c, tasa = dp.por_periodo(conteos, poblacion, periodo)
@@ -93,11 +97,26 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.tabla_periodos(datos, periodo, "tipos_de_delito_en_el_tiempo", decimales=decimales)
 
 
+def _nota_clasificacion_anterior(d: dp.Datos, categorias, nivel: str) -> None:
+    """Explica las categorías de la metodología anterior que la RNID desagregó (p. ej. «Extorsión»)."""
+    if d.cambio_metodologia is None:
+        return
+    existe = dp.vigencia(d, nivel)
+    anteriores = [f"«{c}»" for c in categorias if not existe.loc[c, "en_rnid"]]
+    if not anteriores:
+        return
+    lista = anteriores[0] if len(anteriores) == 1 else f"{', '.join(anteriores[:-1])} y {anteriores[-1]}"
+    ultimo = dp.mes_texto(d.cambio_metodologia - pd.DateOffset(months=1))
+    ui.explicar(f"**Clasificación anterior:** {lista} {'reúne' if len(anteriores) == 1 else 'reúnen'} registros "
+                f"hasta {ultimo}. A partir de {dp.mes_texto(d.cambio_metodologia)}, esos delitos se registran en "
+                "las categorías desagregadas de la metodología RNID.")
+
+
 def _barras(tabla) -> None:
     datos = tabla.reset_index()
     datos["etiqueta"] = datos["porcentaje"].map(lambda v: f"{v:.1f} %")
     base = alt.Chart(datos).encode(
-        y=alt.Y("delito:N", sort="-x", title=None, axis=alt.Axis(labelLimit=320)),
+        y=alt.Y("delito:N", sort="-x", title=None, axis=alt.Axis(labelLimit=420, labelOverlap=False)),
         x=alt.X("delitos:Q", title="Delitos en el periodo"),
     )
     barras = base.mark_bar(color=ui.COLOR_SELECCION).encode(tooltip=[
@@ -105,4 +124,4 @@ def _barras(tabla) -> None:
         alt.Tooltip("porcentaje:Q", title="% del total", format=".1f"),
         alt.Tooltip("tasa:Q", title="Tasa por 100 mil hab.", format=",.1f")])
     textos = base.mark_text(align="left", dx=3, color=ui.COLOR_ETIQUETAS, fontSize=11).encode(text="etiqueta:N")
-    st.altair_chart(alt.layer(barras, textos).properties(height=24 * len(datos) + 30))
+    st.altair_chart(alt.layer(barras, textos).properties(height=28 * len(datos) + 60))  # + eje y su título

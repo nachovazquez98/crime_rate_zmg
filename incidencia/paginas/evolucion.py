@@ -22,6 +22,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
+    ctx = ui.filtro_delito(d, ctx)
     ui.inicial("p_evo_vista", VISTAS[0])
     vista = st.radio("Tipo de análisis", VISTAS, key="p_evo_vista", horizontal=True, captions=DESCRIPCION_VISTAS)
     st.divider()

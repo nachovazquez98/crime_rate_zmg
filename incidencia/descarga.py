@@ -71,6 +71,8 @@ URL_CONAPO = "https://conapo.segob.gob.mx/work/models/CONAPO/pry23/DBMun/00_Repu
 # Delimitación oficial de las metrópolis de México 2020 (SEDATU, CONAPO, INEGI). No cambia hasta la
 # siguiente delimitación, así que va incluida en el repositorio; se regenera con --metropolis.
 ARCHIVO_METROPOLIS = Path(__file__).resolve().parent / "catalogos" / "metropolis_2020.csv"
+# Equivalencias entre categorías de la metodología anterior y la RNID 2026 (ver docs/metodologia.md).
+ARCHIVO_HOMOLOGACION = Path(__file__).resolve().parent / "catalogos" / "homologacion_delitos.csv"
 URL_METROPOLIS = "https://www.datos.gob.mx/dataset/metropolis_mexico_2020"
 _API_METROPOLIS = ("https://www.datos.gob.mx/api/3/action/datastore_search"
                    "?resource_id=e7284215-f596-4025-9b5d-67c12eb84a4f&limit=5000")

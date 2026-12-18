@@ -19,8 +19,8 @@ flowchart LR
 
 1. `descarga.py` encuentra los archivos vigentes del SESNSP, los descarga, los convierte a formato largo y guarda los resultados en `data/`. También descarga la población de CONAPO cuando no existe o cuando se fuerza la descarga.
 2. `procesamiento.cargar_datos` lee `data/`, excluye los registros sin municipio especificado, interpola la población mensual y carga el catálogo de metrópolis. El resultado (`Datos`) se guarda en caché con `st.cache_resource` y se renueva cuando cambia la marca de descarga.
-3. `barra_lateral.barra_lateral` construye un `Contexto` con el nivel de análisis, las unidades, la referencia, la selección y el filtro de delito.
-4. Cada página recibe `Datos` y `Contexto` y usa las funciones de `procesamiento` y `componentes`.
+3. `barra_lateral.barra_lateral` construye un `Contexto` con el nivel de análisis, las unidades, la referencia y la selección.
+4. Cada página recibe `Datos` y `Contexto` y usa las funciones de `procesamiento` y `componentes`. Las secciones de análisis llaman primero a `componentes.filtro_delito`, que muestra el recuadro **Delito** y devuelve el `Contexto` con el filtro de delito (`ids`, `delito`). Sus claves empiezan con `p_`, por lo que la elección se conserva al cambiar de sección.
 
 ## Módulos
 

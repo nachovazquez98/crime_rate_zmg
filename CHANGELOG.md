@@ -2,6 +2,21 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.3.0] - 2026-12-18
+
+### Cambiado
+
+- El filtro de delito sale de la barra lateral y se muestra en un recuadro **Delito** al inicio de cada sección de análisis (*Comparar lugares*, *Evolución en el tiempo*, *Tipos de delito* y *Delitos al alza*), con el ancho necesario para leer los nombres completos. *Inicio* y *Guía y metodología*, que no lo usan, ya no lo muestran. La elección se conserva al cambiar de sección.
+- El filtro de delito solo ofrece las categorías vigentes, sin anotaciones entre paréntesis.
+- Homologación de categorías entre metodologías (`incidencia/catalogos/homologacion_delitos.csv`): *Violación simple* y *Violación equiparada*, las modalidades de *Secuestro*, *Robo de vehículo automotor* y *Robo de maquinaria* se unen a su equivalente de 2026, por lo que sus series son continuas.
+
+### Corregido
+
+- Las categorías que se registran a partir de 2026 (por ejemplo, *Tortura*) ya no aparecen en cero antes de ese año: esos meses quedan sin cifra, y se indica en el recuadro **Delito**.
+- *Tipos de delito* y *Delitos al alza* ya no calculan cambios porcentuales de categorías que existen en una sola de las dos metodologías dentro de los periodos comparados.
+- *Tipos de delito*: la gráfica de barras muestra el nombre de todos los delitos, la tabla muestra los nombres completos y se explica qué categorías pertenecen a la clasificación anterior (por ejemplo, «Extorsión», que desde 2026 se desagrega). La lista *Delitos a graficar* ocupa todo el ancho para que se vean todos los delitos elegidos.
+- Las gráficas de periodos cortos ya no repiten el mismo mes en el eje horizontal.
+
 ## [2.2.0] - 2026-12-18
 
 ### Cambiado

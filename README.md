@@ -13,7 +13,7 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 - **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
 - **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
-- **Filtro de delitos.** Tipo, subtipo y modalidad, aplicado en todas las secciones.
+- **Filtro de delitos.** Tipo, subtipo y modalidad, en un recuadro al inicio de cada sección de análisis; la elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
 - **Explicaciones visibles.** Cada sección describe al inicio su contenido y su utilidad; cada opción tiene debajo una descripción breve, y cada gráfica, un recuadro de lectura de los resultados. Las tablas se descargan en formato CSV.
@@ -21,7 +21,7 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 
 ## Secciones de la aplicación
 
-Los filtros de la barra lateral izquierda (nivel de análisis, lugares y delito) se aplican a todas las secciones; el menú superior cambia de sección.
+Los filtros de la barra lateral izquierda (nivel de análisis y lugares) se aplican a las secciones de análisis; el delito se elige en el recuadro **Delito** al inicio de cada una. El menú superior cambia de sección.
 
 | Sección | Contenido |
 |---|---|
@@ -76,7 +76,7 @@ Estos comandos permiten programar la actualización en un servidor (por ejemplo,
 │   ├── descarga.py            Descarga y lectura de SESNSP, CONAPO y metrópolis; línea de comandos
 │   ├── procesamiento.py       Carga de datos, unidades de análisis, series, tasas y tablas
 │   ├── componentes.py         Gráficas, controles y textos compartidos
-│   ├── barra_lateral.py       Nivel de análisis, selección y filtro de delito
+│   ├── barra_lateral.py       Nivel de análisis y selección de lugares
 │   ├── app.py                 Navegación entre secciones
 │   ├── paginas/               Una función `pagina` por sección
 │   └── catalogos/

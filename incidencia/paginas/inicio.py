@@ -39,18 +39,19 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
 
     st.header("Uso de la herramienta en tres pasos")
     st.markdown(
-        "Los filtros de la **barra lateral izquierda** definen el análisis; el **menú superior** cambia de "
-        "sección. Los filtros se conservan al cambiar de sección.\n\n"
-        "1. **Nivel de análisis:** elegir si se comparan estados, zonas metropolitanas o municipios.\n"
-        "2. **Lugares para las gráficas:** elegir los lugares que aparecerán en las gráficas. Los botones "
-        "**Todos**, **Top 10** y **Ninguno** agilizan la elección.\n"
-        "3. **Delito (opcional):** dejar «Todos los delitos» o elegir un delito en particular.\n\n"
-        "Después, abrir una sección del menú superior. Cada sección describe al inicio su contenido y cada "
-        "opción incluye debajo una explicación breve.")
+        "Los filtros de la **barra lateral izquierda** definen los lugares; el **menú superior** cambia de "
+        "sección. Las elecciones se conservan al cambiar de sección.\n\n"
+        "1. **Nivel de análisis** (barra lateral): elegir si se comparan estados, zonas metropolitanas o "
+        "municipios.\n"
+        "2. **Lugares para las gráficas** (barra lateral): elegir los lugares que aparecerán en las gráficas. Los "
+        "botones **Todos**, **Top 10** y **Ninguno** agilizan la elección.\n"
+        "3. **Delito** (recuadro al inicio de cada sección de análisis): dejar «Todos los delitos» o elegir un "
+        "tipo, subtipo y modalidad en particular.\n\n"
+        "Cada sección describe al inicio su contenido y cada opción incluye debajo una explicación breve.")
     st.info("**Ejemplo.** Para comparar los municipios de la zona metropolitana de Monterrey en homicidio doloso: "
             "en el paso 1 elegir **Municipios** y el estado **Nuevo León** (su zona metropolitana, Monterrey, se "
-            "elige automáticamente con sus municipios); en el paso 3 elegir **Homicidio** › **Homicidio doloso**; "
-            "después abrir **Comparar lugares** en el menú superior.",
+            "elige automáticamente con sus municipios); después abrir **Comparar lugares** en el menú superior y, "
+            "en el recuadro **Delito**, elegir **Homicidio** › **Homicidio doloso**.",
             icon=":material/lightbulb:")
 
     st.header("Secciones")

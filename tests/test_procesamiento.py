@@ -108,7 +108,67 @@ def test_composicion_suma_100(datos):
 
 
 def test_tendencia(datos):
-    tabla, sin_base = dp.tabla_tendencia(datos, list(dp.unidades_estados(datos)), "subtipo", 3, 1, None)
+    tabla, sin_base, no_comparables = dp.tabla_tendencia(datos, list(dp.unidades_estados(datos)), "subtipo", 3, 1,
+                                                         None)
     assert not tabla.empty
     assert tabla["cambio_pct"].is_monotonic_decreasing
     assert sin_base >= 0
+    assert no_comparables == 0, "3 meses no incluyen el cambio de metodología"
+
+
+def test_tendencia_no_compara_categorias_de_una_sola_metodologia(datos):
+    tabla, _, no_comparables = dp.tabla_tendencia(datos, list(dp.unidades_estados(datos)), "subtipo", 12, 1, None)
+    assert no_comparables > 0
+    assert not tabla["delito"].isin(["Extorsión", "Extorsión presencial", "Tortura"]).any()
+    assert tabla["delito"].isin(["Violación simple", "Homicidio doloso"]).any()
+
+
+# ----------------------------------------------------------------------------- catálogo de delitos
+
+def test_homologacion_une_cada_categoria_con_su_equivalente(datos):
+    assert "Violación simple" not in set(datos.catalogo["tipo"])
+    ids = dp.ids_delito(datos, "Violación", "Violación simple")
+    filas = datos.catalogo.loc[list(ids)]
+    assert filas["en_anterior"].any() and filas["en_rnid"].any()
+    conteos, _ = dp.series(datos, [dp.unidad_nacional(datos)], ids)
+    serie = conteos["Nacional"]
+    assert serie.notna().all()
+    assert serie[serie.index < datos.cambio_metodologia].sum() > 0
+    assert serie[serie.index >= datos.cambio_metodologia].sum() > 0
+
+
+def test_opciones_del_filtro_son_las_vigentes(datos):
+    vigente = dp.catalogo_vigente(datos)
+    assert vigente["en_rnid"].all()
+    assert set(vigente.loc[vigente["tipo"] == "Extorsión", "subtipo"]) == {"Extorsión presencial",
+                                                                          "Extorsión por otros medios"}
+    # El subtipo anterior sin equivalente no se ofrece, pero sigue sumado en el total del tipo.
+    conteos, _ = dp.series(datos, [dp.unidad_nacional(datos)], dp.ids_delito(datos, "Extorsión"))
+    assert conteos["Nacional"][conteos.index < datos.cambio_metodologia].sum() > 0
+
+
+def test_categoria_nueva_sin_cifras_antes_del_cambio(datos):
+    ids = dp.ids_delito(datos, "Tortura")
+    assert dp.solo_desde_cambio(datos, ids)
+    assert not dp.solo_desde_cambio(datos, dp.ids_delito(datos, "Violación"))
+    assert not dp.solo_desde_cambio(datos, None)
+    conteos, _ = dp.series(datos, [dp.unidad_nacional(datos)], ids)
+    antes = conteos.index < datos.cambio_metodologia
+    assert conteos[antes].isna().all().all(), "antes de 2026 no hay cifra, no cero"
+    assert conteos[~antes].notna().all().all()
+    anual, _ = dp.por_periodo(conteos, None, "Anual")
+    assert anual.isna().all().all(), "los años previos quedan vacíos y 2026 está incompleto"
+    anio_previo = str(datos.cambio_metodologia.year - 1)
+    assert dp.tabla_comparativa(datos, [dp.unidad_nacional(datos)], ids, anio_previo)["delitos"].isna().all()
+    reciente = dp.tabla_comparativa(datos, [dp.unidad_nacional(datos)], ids, dp.ULTIMOS_12).iloc[0]
+    assert reciente["delitos"] > 0 and pd.isna(reciente["cambio_pct"])
+
+
+def test_composicion_no_compara_categorias_de_una_sola_metodologia(datos):
+    tabla = dp.tabla_composicion(datos, dp.unidad_nacional(datos), "subtipo", dp.ids_delito(datos, "Extorsión"),
+                                 dp.ULTIMOS_12)
+    assert tabla["cambio_pct"].isna().all()
+    assert pd.isna(tabla.loc["Extorsión presencial", "delitos_anteriores"])
+    completa = dp.tabla_composicion(datos, dp.unidad_nacional(datos), "subtipo", None, "2025")
+    assert completa.loc["Homicidio doloso", "cambio_pct"] == completa.loc["Homicidio doloso", "cambio_pct"]  # no NaN
+    assert "Tortura" not in completa.index

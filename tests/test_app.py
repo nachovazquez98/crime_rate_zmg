@@ -144,10 +144,66 @@ def test_municipio_sin_poblacion(app):
     sin_errores(app, "Villa de Pozos › tendencia")
 
 
-@pytest.mark.parametrize("tipo", ["Homicidio", "Violación", "Violación simple"])
+ANALISIS = ["comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
+
+
+def test_el_delito_se_elige_en_las_secciones_de_analisis(app):
+    claves = lambda at: [s.key for s in at.selectbox if s.key and s.key.startswith("p_delito")]  # noqa: E731
+    assert not claves(app), "Inicio no usa el filtro de delito"
+    assert not [s for s in app.sidebar.selectbox if s.key and s.key.startswith("p_delito")]
+    for url in ANALISIS:
+        assert "p_delito_tipo" in claves(ir(app, url)), url
+    assert not claves(ir(app, "guia"))
+
+
+def test_el_filtro_solo_ofrece_categorias_vigentes(app):
+    ir(app, "comparar")
+    opciones = app.selectbox(key="p_delito_tipo").options
+    assert "Violación" in opciones and "Tortura" in opciones
+    assert "Violación simple" not in opciones, "ahora es subtipo de Violación"
+    assert not [o for o in opciones if "(" in o]
+    app.selectbox(key="p_delito_tipo").set_value("Extorsión").run()
+    assert app.selectbox(key="p_delito_subtipo_Extorsión").options == ["Todos", "Extorsión por otros medios",
+                                                                       "Extorsión presencial"]
+    ir(app, "tipos-de-delito")
+    sin_errores(app, "Extorsión › tipos de delito")
+    assert [c for c in app.caption if "Clasificación anterior:** «Extorsión» reúne" in c.value]
+
+
+@pytest.mark.parametrize("tipo", ["Homicidio", "Violación", "Extorsión", "Tortura"])
 def test_filtro_de_delito(app, tipo):
-    app.sidebar.selectbox(key="delito_tipo").set_value(tipo).run()
-    recorrer(app, tipo, ["comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"])
+    ir(app, "comparar")
+    app.selectbox(key="p_delito_tipo").set_value(tipo).run()
+    for url in ANALISIS:
+        ir(app, url)
+        sin_errores(app, f"{tipo} › {url}")
+        assert app.selectbox(key="p_delito_tipo").value == tipo, f"la elección se conserva en {url}"
+    nuevo = [i.value for i in app.info if "se registra a partir de" in i.value]
+    assert bool(nuevo) == (tipo == "Tortura")
+
+
+def test_categoria_nueva_en_todas_las_vistas(app):
+    ir(app, "evolucion")
+    app.selectbox(key="p_delito_tipo").set_value("Tortura").run()
+    for vista in ["Comparar en el tiempo", "Tendencia y estacionalidad", "Aporte al total"]:
+        app.radio(key="p_evo_vista").set_value(vista).run()
+        sin_errores(app, f"Tortura › {vista}")
+    ir(app, "comparar")
+    app.selectbox(key="p_comp_ventana").set_value("2025").run()
+    sin_errores(app, "Tortura › Comparar 2025")
+    assert [i for i in app.info if "No hay cifras" in i.value]
+    ir(app, "delitos-al-alza")
+    app.radio(key="p_alza_ventana").set_value("1 año").run()
+    sin_errores(app, "Tortura › alza 1 año")
+    assert [i for i in app.info if "una sola de las dos metodologías" in i.value]
+
+
+def test_subtipo_y_modalidad(app):
+    ir(app, "tipos-de-delito")
+    app.selectbox(key="p_delito_tipo").set_value("Robo").run()
+    app.selectbox(key="p_delito_subtipo_Robo").set_value("Robo de vehículo automotor").run()
+    app.selectbox(key="p_delito_modalidad_Robo_Robo de vehículo automotor").set_value("Con violencia").run()
+    recorrer(app, "Robo de vehículo › Con violencia", ANALISIS)
 
 
 def test_delitos_al_alza(app):

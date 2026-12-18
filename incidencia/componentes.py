@@ -1,6 +1,7 @@
 """Controles, textos de ayuda y gráficas que comparten las páginas de la app."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Optional
 
 import altair as alt
@@ -63,8 +64,8 @@ def encabezado(titulo: str, descripcion: str) -> None:
 
 def subtitulo(d: dp.Datos, ctx: dp.Contexto) -> None:
     """Resumen de los filtros elegidos en la barra lateral."""
-    partes = [f"**Lugares:** {ctx.titulo}", f"**Delito:** {ctx.delito}",
-              f"**Referencia:** {ctx.referencia.nombre}", f"**Datos hasta:** {dp.mes_texto(d.fechas[-1])}"]
+    partes = [f"**Lugares:** {ctx.titulo}", f"**Referencia:** {ctx.referencia.nombre}",
+              f"**Datos hasta:** {dp.mes_texto(d.fechas[-1])}"]
     st.caption(" · ".join(partes))
 
 
@@ -113,47 +114,54 @@ def nota_periodo(d: dp.Datos, periodo: str) -> None:
                    f"{dp.mes_texto(d.fechas[-1])}).")
 
 
-def _nota_metodologia(d: dp.Datos, filas: pd.DataFrame) -> str:
-    if d.cambio_metodologia is None or filas.empty:
-        return ""
-    anio = d.cambio_metodologia.year
-    if not filas["en_rnid"].any():
-        return f" (solo hasta {anio - 1})"
-    if not filas["en_anterior"].any():
-        return f" (desde {anio})"
-    return ""
-
-
 # ----------------------------------------------------------------------------- controles
 
-def selector_delito(d: dp.Datos) -> tuple[Optional[tuple], str]:
-    """Selector en cascada tipo › subtipo › modalidad (en la barra lateral)."""
-    cat = d.catalogo
-    tipo = st.selectbox(
-        "Tipo de delito", [None, *sorted(cat["tipo"].unique())], key="delito_tipo",
-        format_func=lambda t: "Todos los delitos" if t is None else t + _nota_metodologia(d, cat[cat["tipo"] == t]))
-    if tipo is None:
-        return None, "Todos los delitos"
-    del_tipo = cat[cat["tipo"] == tipo]
-    subtipos = sorted(del_tipo["subtipo"].unique())
-    subtipo = None
-    if len(subtipos) > 1 or subtipos[0] != tipo:
-        subtipo = st.selectbox(
-            "Subtipo", [None, *subtipos], key=f"delito_subtipo_{tipo}",
-            format_func=lambda s: "Todos" if s is None else s + _nota_metodologia(d, del_tipo[del_tipo["subtipo"] == s]))
-    if subtipo is None:
-        return dp.ids_delito(d, tipo), tipo
-    del_subtipo = del_tipo[del_tipo["subtipo"] == subtipo]
-    modalidades = sorted(del_subtipo["modalidad"].unique())
-    modalidad = None
-    if len(modalidades) > 1:
-        modalidad = st.selectbox(
-            "Modalidad", [None, *modalidades], key=f"delito_modalidad_{tipo}_{subtipo}",
-            format_func=lambda m: "Todas" if m is None else m + _nota_metodologia(
-                d, del_subtipo[del_subtipo["modalidad"] == m]))
-    if modalidad is None:
-        return dp.ids_delito(d, tipo, subtipo), subtipo
-    return dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
+def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
+    """Recuadro «Delito» de las secciones de análisis: tipo › subtipo › modalidad.
+
+    Solo ofrece las categorías vigentes (las de la metodología más reciente); las de la metodología anterior
+    ya están unidas a su equivalente. La elección se conserva al cambiar de sección.
+    """
+    cat = dp.catalogo_vigente(d)
+    # Un control por renglón y a todo el ancho: los nombres oficiales llegan a 80 caracteres.
+    with panel_opciones("Delito"):
+        tipo = _opcion_delito("Tipo de delito", sorted(cat["tipo"].unique()), "p_delito_tipo", "Todos los delitos")
+        subtipo = modalidad = None
+        del_tipo = cat[cat["tipo"] == tipo]
+        subtipos = sorted(del_tipo["subtipo"].unique())
+        if tipo is None:
+            explicar("Inicialmente, todos los delitos del fuero común. Al elegir un tipo de delito aparecen su "
+                     "subtipo y su modalidad, si los tiene. La elección se conserva al cambiar de sección.")
+        elif len(subtipos) > 1 or subtipos[0] != tipo:
+            subtipo = _opcion_delito("Subtipo", subtipos, f"p_delito_subtipo_{tipo}", "Todos")
+            explicar("Mayor detalle dentro del tipo de delito. «Todos» suma todos sus subtipos.")
+        else:
+            explicar("El tipo de delito elegido no se divide en subtipos.")
+        del_subtipo = del_tipo[del_tipo["subtipo"] == subtipo]
+        modalidades = sorted(del_subtipo["modalidad"].unique())
+        if subtipo is not None and len(modalidades) > 1:
+            modalidad = _opcion_delito("Modalidad", modalidades, f"p_delito_modalidad_{tipo}_{subtipo}", "Todas")
+            explicar("Forma en que se cometió el delito (por ejemplo, con o sin violencia). «Todas» suma todas "
+                     "sus modalidades.")
+
+        if tipo is None:
+            ids, nombre = None, "Todos los delitos"
+        elif subtipo is None:
+            ids, nombre = dp.ids_delito(d, tipo), tipo
+        elif modalidad is None:
+            ids, nombre = dp.ids_delito(d, tipo, subtipo), subtipo
+        else:
+            ids, nombre = dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
+        if dp.solo_desde_cambio(d, ids):
+            st.info(f"**{nombre}** se registra a partir de {dp.mes_texto(d.cambio_metodologia)}, con la "
+                    "metodología RNID del SESNSP; no existen cifras de periodos anteriores.", icon=":material/info:")
+    return replace(ctx, ids=ids, delito=nombre)
+
+
+def _opcion_delito(etiqueta: str, opciones: list, clave: str, todos: str):
+    if st.session_state.get(clave) not in [None, *opciones]:  # p. ej. una categoría que dejó de publicarse
+        st.session_state[clave] = None
+    return st.selectbox(etiqueta, [None, *opciones], key=clave, format_func=lambda o: todos if o is None else o)
 
 
 def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> str:
@@ -193,12 +201,15 @@ def _numero_corto(valor: float) -> str:
 def _eje_tiempo(indice: pd.DatetimeIndex) -> alt.Axis:
     if len(indice) and (indice.max() - indice.min()).days > 3 * 365:
         return alt.Axis(format="%Y", tickCount="year", title=None)
-    return alt.Axis(format="%m/%Y", title=None)
+    meses = (indice.max().year - indice.min().year) * 12 + indice.max().month - indice.min().month if len(indice) else 0
+    paso = 1 if meses <= 14 else 3 if meses <= 40 else 6  # una marca por mes, trimestre o semestre, sin repetir
+    return alt.Axis(format="%m/%Y", title=None, tickCount={"interval": "month", "step": paso})
 
 
 def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestamp] = None,
                    formato: str = ",.0f", referencia: Optional[str] = None, altura: int = 400) -> None:
     """Líneas por serie; la referencia (p. ej. Nacional) va en rosa, más gruesa y punteada."""
+    df = df.dropna(how="all")  # meses en que el delito aún no se registraba
     if df.shape[1] == 0 or df.empty:
         st.info("No hay series para graficar con los filtros actuales.")
         return
@@ -244,6 +255,7 @@ def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestam
 def mapa_calor(df: pd.DataFrame, periodo: str, titulo: str, formato: str = ",.0f",
                referencia: Optional[str] = None) -> None:
     """Una fila por serie y una columna por periodo; el color indica el valor. Útil para comparar muchas."""
+    df = df.dropna(how="all")
     if df.shape[1] == 0 or df.empty:
         st.info("No hay series para graficar con los filtros actuales.")
         return
@@ -307,6 +319,10 @@ def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
 
 def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = None, n: int = 10) -> None:
     """Aporte de cada serie al total; las que no están entre las `n` mayores se juntan en 'Resto'."""
+    df = df.dropna(how="all").fillna(0)
+    if df.empty:
+        st.info("No hay datos para graficar con los filtros actuales.")
+        return
     orden = df.sum().sort_values(ascending=False).index
     datos = df[orden[:n]].copy()
     if len(orden) > n:
@@ -362,6 +378,7 @@ def boton_csv(tabla: pd.DataFrame, archivo: str, indice: bool = True) -> None:
 
 
 def tabla_periodos(df: pd.DataFrame, periodo: str, archivo: str, decimales: int = 0) -> None:
+    df = df.dropna(how="all")
     tabla = df.round(decimales)
     tabla.index = pd.Index(etiquetas_periodo(df.index, periodo), name="Periodo")
     st.markdown("**Datos de la gráfica**")

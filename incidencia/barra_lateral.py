@@ -1,4 +1,7 @@
-"""Barra lateral: qué se compara (estados, metrópolis o municipios), la selección y el filtro de delito."""
+"""Barra lateral: qué se compara (estados, metrópolis o municipios) y la selección de lugares.
+
+El delito se elige dentro de cada sección de análisis (componentes.filtro_delito).
+"""
 from typing import Optional
 
 import streamlit as st
@@ -30,7 +33,8 @@ def conservar_widgets() -> None:
 def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     sb = st.sidebar
     sb.markdown("**Filtros del análisis**")
-    sb.caption("Se aplican a todas las secciones del menú superior.")
+    sb.caption("Se aplican a las secciones de análisis del menú superior. El delito se elige dentro de cada "
+               "sección.")
     sb.subheader("1. Nivel de análisis")
     sb.caption("Tipo de lugar que se compara.")
     ui.inicial("nivel", "Estados")
@@ -93,14 +97,8 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     sb.caption(f"**Todos:** {los} {len(nombres)} {plural} · **Top 10:** {los} 10 con más población · **Ninguno:** "
                f"vacía la lista.")
     sb.caption(f"Referencia de comparación: **{referencia.nombre}** ({ui.LINEA_REFERENCIA} en las gráficas).")
-
-    sb.subheader("3. Delito (opcional)")
-    sb.caption("Con «Todos los delitos» se analiza el total. Al elegir un tipo, todas las secciones muestran solo "
-               "ese delito; el subtipo y la modalidad permiten mayor detalle.")
-    with sb:
-        ids, delito = ui.selector_delito(d)
     return dp.Contexto(nivel, plural, singular, titulo, referencia, unidades, tuple(st.session_state[clave_sel]),
-                       ids, delito, clave)
+                       clave=clave)
 
 
 def _enumerar(nombres: list) -> str:

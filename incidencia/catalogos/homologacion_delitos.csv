@@ -1,0 +1,19 @@
+tipo_anterior,subtipo_anterior,modalidad_anterior,tipo_rnid,subtipo_rnid,modalidad_rnid
+Secuestro,Secuestro,Secuestro extorsivo,Secuestro,Secuestro extorsivo,Secuestro extorsivo
+Secuestro,Secuestro,Secuestro con calidad de rehén,Secuestro,Secuestro con calidad de rehén,Secuestro con calidad de rehén
+Secuestro,Secuestro,Secuestro para causar daño,Secuestro,Secuestro para causar daño,Secuestro para causar daño
+Secuestro,Secuestro,Secuestro exprés,Secuestro,Secuestro exprés,Secuestro exprés
+Violación simple,Violación simple,Violación simple,Violación,Violación simple,Violación simple
+Violación equiparada,Violación equiparada,Violación equiparada,Violación,Violación equiparada,Violación equiparada
+Robo,Robo de vehículo automotor,Robo de coche de 4 ruedas Con violencia,Robo,Robo de vehículo automotor - Coche de 4 ruedas,Con violencia
+Robo,Robo de vehículo automotor,Robo de coche de 4 ruedas Sin violencia,Robo,Robo de vehículo automotor - Coche de 4 ruedas,Sin violencia
+Robo,Robo de vehículo automotor,Robo de motocicleta Con violencia,Robo,Robo de vehículo automotor - Motocicleta,Con violencia
+Robo,Robo de vehículo automotor,Robo de motocicleta Sin violencia,Robo,Robo de vehículo automotor - Motocicleta,Sin violencia
+Robo,Robo de vehículo automotor,Robo de embarcaciones pequeñas y grandes Con violencia,Robo,Robo de vehículo automotor - Embarcaciones,Con violencia
+Robo,Robo de vehículo automotor,Robo de embarcaciones pequeñas y grandes Sin violencia,Robo,Robo de vehículo automotor - Embarcaciones,Sin violencia
+Robo,Robo de maquinaria,Robo de herramienta industrial o agrícola Con violencia,Robo,Robo de maquinaria - Herramienta industrial o agrícola,Con violencia
+Robo,Robo de maquinaria,Robo de herramienta industrial o agrícola Sin violencia,Robo,Robo de maquinaria - Herramienta industrial o agrícola,Sin violencia
+Robo,Robo de maquinaria,Robo de tractores Con violencia,Robo,Robo de maquinaria - Tractores y/o montacargas,Con violencia
+Robo,Robo de maquinaria,Robo de tractores Sin violencia,Robo,Robo de maquinaria - Tractores y/o montacargas,Sin violencia
+Robo,Robo de maquinaria,"Robo de cables, tubos y otros objetos destinados a servicios públicos Con violencia",Robo,"Robo de maquinaria - Cables, tubos y otros objetos destinados a servicios públicos",Con violencia
+Robo,Robo de maquinaria,"Robo de cables, tubos y otros objetos destinados a servicios públicos Sin violencia",Robo,"Robo de maquinaria - Cables, tubos y otros objetos destinados a servicios públicos",Sin violencia

@@ -51,9 +51,17 @@ COMUNES = [
     (PATRIMONIO, "Robo", "Robo a casa habitación", "Sin violencia", 50),
     (FAMILIA, "Violencia familiar", "Violencia familiar", "Violencia familiar", 120),
 ]
-SOLO_ANTERIOR = [(SEXUAL, "Violación simple", "Violación simple", "Violación simple", 8)]
+# Como en los datos reales: «Violación simple» era un tipo y desde 2026 es un subtipo de «Violación»
+# (homologacion_delitos.csv los une); «Extorsión» se desagregó en subtipos sin equivalente exacto, y
+# «Tortura» solo existe desde 2026.
+SOLO_ANTERIOR = [(SEXUAL, "Violación simple", "Violación simple", "Violación simple", 8),
+                 (PATRIMONIO, "Extorsión", "Extorsión", "Extorsión", 6)]
 SOLO_RNID = [(SEXUAL, "Violación", "Violación simple", "Violación simple", 8),
-             (SEXUAL, "Violación", "Violación equiparada", "Violación equiparada", 3)]
+             (SEXUAL, "Violación", "Violación equiparada", "Violación equiparada", 3),
+             (PATRIMONIO, "Extorsión", "Extorsión presencial", "Extorsión presencial", 4),
+             (PATRIMONIO, "Extorsión", "Extorsión por otros medios", "Extorsión por otros medios", 2),
+             (VIDA, "Tortura", "Tortura", "Tortura", 2)]
+ANIOS_ANTERIOR = range(2015, 2026)
 
 ULTIMO_MES_RNID = 10  # el archivo 2026 trae noviembre y diciembre en cero, como el real
 
@@ -81,7 +89,7 @@ def _csv(filas) -> str:
     return salida.getvalue()
 
 
-def escribir_sesnsp_anterior(carpeta: Path, anios=range(2015, 2026)) -> Path:
+def escribir_sesnsp_anterior(carpeta: Path, anios=ANIOS_ANTERIOR) -> Path:
     """Zip con un CSV en cp1252, como el histórico 2015-2025 (aquí con Deflate normal)."""
     filas = list(_filas(anios, COMUNES + SOLO_ANTERIOR, semilla=1))
     filas[0][9] = 1234  # una cifra con separador de miles, como "1,234"

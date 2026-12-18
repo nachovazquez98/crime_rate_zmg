@@ -24,6 +24,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
+    ctx = ui.filtro_delito(d, ctx)
 
     with ui.panel_opciones():
         c1, c2, c3 = st.columns([1.1, 1.8, 1.1])
@@ -45,6 +46,10 @@ def pagina(d: dp.Datos, ctx) -> None:
 
     columna = ORDEN[orden]
     tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
+    if tabla["delitos"].isna().all():
+        st.info(f"No hay cifras de **{ctx.delito}** en el periodo elegido, porque se registra a partir de "
+                f"{dp.mes_texto(d.cambio_metodologia)}. Elija «{dp.ULTIMOS_12}» en Periodo.")
+        return
     referencia = tabla.loc[ctx.referencia.nombre]
     tabla = tabla.drop(ctx.referencia.nombre)
     tabla = tabla[tabla["poblacion"].fillna(0) >= minimo] if minimo else tabla

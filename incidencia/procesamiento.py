@@ -19,6 +19,7 @@ from incidencia import descarga as dx
 PERIODOS = {"Mensual": "MS", "Trimestral": "QS", "Semestral": "6MS", "Anual": "YS"}
 MESES_POR_PERIODO = {"Mensual": 1, "Trimestral": 3, "Semestral": 6, "Anual": 12}
 NIVELES_DELITO = {"Tipo de delito": "tipo", "Subtipo de delito": "subtipo", "Modalidad": "modalidad"}
+NIVELES_CATALOGO = list(NIVELES_DELITO.values())
 ULTIMOS_12 = "Últimos 12 meses"
 
 # Nombres oficiales largos -> nombres cortos y sin ambigüedad ("México" se confunde con el país).
@@ -67,7 +68,7 @@ class Unidad:
 
 @dataclass(frozen=True)
 class Contexto:
-    """Lo que el usuario eligió en la barra lateral."""
+    """Lo que el usuario eligió en la barra lateral y, dentro de cada sección, el delito."""
     nivel: str                     # "Estados", "Zonas metropolitanas" o "Municipios"
     plural: str                    # "estados", "zonas metropolitanas", "municipios"
     singular: str                  # "estado", "zona metropolitana", "municipio"
@@ -75,7 +76,7 @@ class Contexto:
     referencia: Unidad             # Nacional o el total del estado
     unidades: tuple                # todas las unidades que se pueden comparar
     seleccion: tuple               # nombres elegidos para las gráficas
-    ids: Optional[tuple] = None    # filtro de delito (None = todos)
+    ids: Optional[tuple] = None    # filtro de delito de la sección (None = todos)
     delito: str = "Todos los delitos"
     clave: str = field(default="")  # identifica el contexto, para las claves de los widgets
 
@@ -105,7 +106,7 @@ def cargar_datos(marca: str) -> Datos:
     meta = dx.leer_metadata()
     delitos = pd.read_parquet(dx.ARCHIVO_DELITOS)
     delitos["fecha"] = delitos["fecha"].astype("datetime64[ns]")
-    catalogo = _agregar_etiquetas(pd.read_parquet(dx.ARCHIVO_CATALOGO).set_index("id_delito"))
+    catalogo = _agregar_etiquetas(_homologar(pd.read_parquet(dx.ARCHIVO_CATALOGO).set_index("id_delito")))
     municipios = pd.read_parquet(dx.ARCHIVO_MUNICIPIOS).set_index("cve_mun")
     municipios["entidad"] = municipios["entidad"].replace(NOMBRES_ESTADOS)
 
@@ -128,6 +129,25 @@ def cargar_datos(marca: str) -> Datos:
     por_estado = {int(e): g for e, g in delitos.groupby(delitos["cve_mun"] // 1000)}
     return Datos(marca, delitos, catalogo, municipios, poblacion, _cargar_metropolis(municipios), fechas,
                  cambio, meta, por_estado, excluidos.sort_values(ascending=False), excluidos_nacional)
+
+
+def _homologar(catalogo: pd.DataFrame) -> pd.DataFrame:
+    """Da a las categorías de la metodología anterior el nombre de su equivalente en la metodología RNID.
+
+    Por ejemplo, el tipo «Violación simple» (hasta 2025) pasa a ser Violación › Violación simple, como desde
+    2026, y la serie de ese subtipo queda continua. Las equivalencias están en catalogos/homologacion_delitos.csv;
+    una categoría solo se renombra si su equivalente existe en los datos.
+    """
+    cat = catalogo.copy()
+    destino = [f"{n}_rnid" for n in NIVELES_CATALOGO]
+    nuevas = cat.loc[cat["en_rnid"], [*NIVELES_CATALOGO, "bien_juridico"]].drop_duplicates(NIVELES_CATALOGO)
+    equivalencias = pd.read_csv(dx.ARCHIVO_HOMOLOGACION).merge(nuevas, left_on=destino, right_on=NIVELES_CATALOGO)
+    for fila in equivalencias.itertuples(index=False):
+        anterior = (~cat["en_rnid"] & (cat["tipo"] == fila.tipo_anterior) & (cat["subtipo"] == fila.subtipo_anterior)
+                    & (cat["modalidad"] == fila.modalidad_anterior))
+        cat.loc[anterior, ["bien_juridico", *NIVELES_CATALOGO]] = [fila.bien_juridico, fila.tipo_rnid,
+                                                                   fila.subtipo_rnid, fila.modalidad_rnid]
+    return cat
 
 
 def _agregar_etiquetas(catalogo: pd.DataFrame) -> pd.DataFrame:
@@ -239,7 +259,10 @@ def _matriz(marca: str, ids: Optional[tuple]) -> pd.DataFrame:
     d = cargar_datos(marca)
     filas = d.delitos if ids is None else d.delitos[d.delitos["id_delito"].isin(ids)]
     tabla = filas.groupby(["fecha", "cve_mun"])["delitos"].sum().unstack(fill_value=0)
-    return tabla.reindex(index=d.fechas, columns=d.municipios.index, fill_value=0).astype(float)
+    tabla = tabla.reindex(index=d.fechas, columns=d.municipios.index, fill_value=0).astype(float)
+    if solo_desde_cambio(d, ids):  # antes del cambio la categoría no existía: sin cifra, no cero
+        tabla.loc[tabla.index < d.cambio_metodologia] = np.nan
+    return tabla
 
 
 def _pertenencia(d: Datos, unidades) -> pd.DataFrame:
@@ -269,7 +292,7 @@ def por_periodo(conteos: pd.DataFrame, poblacion, periodo: str) -> tuple[pd.Data
     Se omite el último periodo si está incompleto (p. ej. un año con 10 meses publicados).
     """
     regla = PERIODOS[periodo]
-    c = conteos.resample(regla).sum()
+    c = conteos.resample(regla).sum(min_count=1)  # un periodo sin ninguna cifra queda vacío, no en cero
     meses = pd.Series(1, index=conteos.index).resample(regla).sum()
     completos = meses >= MESES_POR_PERIODO[periodo]
     c = c[completos]
@@ -324,11 +347,11 @@ def tabla_comparativa(d: Datos, unidades, ids, opcion: str) -> pd.DataFrame:
     """Delitos, población, tasa y cambio contra los 12 meses previos de cada unidad."""
     inicio, fin, inicio_ant, fin_ant = ventana(d, opcion)
     conteos, poblacion = series(d, unidades, ids)
-    delitos = conteos.loc[inicio:fin].sum()
+    delitos = conteos.loc[inicio:fin].sum(min_count=1)  # sin cifra si el delito no existía en el periodo
     pob = poblacion.loc[inicio:fin].mean()
     tabla = pd.DataFrame({"delitos": delitos, "poblacion": pob, "tasa": delitos / pob * 100_000})
     if inicio_ant is not None:
-        anteriores = conteos.loc[inicio_ant:fin_ant].sum()
+        anteriores = conteos.loc[inicio_ant:fin_ant].sum(min_count=1)
         tabla["delitos_anteriores"] = anteriores
         tabla["cambio_pct"] = ((delitos - anteriores) / anteriores * 100).replace([np.inf, -np.inf], np.nan)
     else:
@@ -353,7 +376,13 @@ def _categorias(marca: str, cves: tuple, nivel: str, ids: Optional[tuple]) -> pd
     filas = _filas(d, cves, ids)
     etiqueta = filas["id_delito"].map(d.catalogo[f"etiqueta_{nivel}"])
     tabla = filas.groupby([filas["fecha"], etiqueta])["delitos"].sum().unstack(fill_value=0)
-    return tabla.reindex(index=d.fechas, fill_value=0).astype(float)
+    tabla = tabla.reindex(index=d.fechas, fill_value=0).astype(float)
+    if d.cambio_metodologia is not None:  # cada categoría queda sin cifra en los meses en que no existía
+        existe = vigencia(d, nivel).reindex(tabla.columns)
+        antes = tabla.index < d.cambio_metodologia
+        tabla.loc[antes, existe.index[~existe["en_anterior"]]] = np.nan
+        tabla.loc[~antes, existe.index[~existe["en_rnid"]]] = np.nan
+    return tabla
 
 
 def conteos_por_categoria(d: Datos, unidad: Unidad, nivel: str, ids=None) -> pd.DataFrame:
@@ -375,9 +404,13 @@ def tabla_composicion(d: Datos, unidad: Unidad, nivel: str, ids, opcion: str) ->
     tabla["porcentaje"] = actuales / actuales.sum() * 100 if actuales.sum() else np.nan
     tabla["tasa"] = actuales / pob * 100_000
     if inicio_ant is not None:
-        anteriores = conteos.loc[inicio_ant:fin_ant].sum()
-        tabla["delitos_anteriores"] = anteriores
-        tabla["cambio_pct"] = ((actuales - anteriores) / anteriores * 100).replace([np.inf, -np.inf], np.nan)
+        previos = conteos.loc[inicio_ant:fin_ant]
+        anteriores = previos.sum()
+        # El cambio solo se calcula si la categoría existe en todos los meses de ambos periodos.
+        comparable = conteos.loc[inicio:fin].notna().all() & previos.notna().all()
+        tabla["delitos_anteriores"] = anteriores.where(previos.notna().any())
+        tabla["cambio_pct"] = (((actuales - anteriores) / anteriores * 100).replace([np.inf, -np.inf], np.nan)
+                               .where(comparable))
     tabla = tabla[(tabla["delitos"] > 0) | (tabla.get("delitos_anteriores", 0) > 0)]
     tabla.index.name = "delito"
     return tabla.sort_values("delitos", ascending=False)
@@ -406,6 +439,27 @@ def ids_delito(d: Datos, tipo=None, subtipo=None, modalidad=None) -> Optional[tu
     return tuple(int(i) for i in cat.index)
 
 
+def catalogo_vigente(d: Datos) -> pd.DataFrame:
+    """Categorías que se registran actualmente (las de la metodología más reciente): las opciones del filtro.
+
+    Las categorías de la metodología anterior sin equivalente exacto (p. ej. «Otro tipo de secuestros») no se
+    ofrecen por separado, pero sus delitos se siguen sumando en el total de su tipo.
+    """
+    cat = d.catalogo
+    return cat[cat["en_rnid"]] if d.cambio_metodologia is not None and cat["en_rnid"].any() else cat
+
+
+def solo_desde_cambio(d: Datos, ids) -> bool:
+    """True si el filtro de delito solo existe desde el cambio de metodología (no hay cifras anteriores)."""
+    return (ids is not None and len(ids) > 0 and d.cambio_metodologia is not None
+            and not d.catalogo.loc[list(ids), "en_anterior"].any())
+
+
+def vigencia(d: Datos, nivel: str) -> pd.DataFrame:
+    """Por cada categoría del nivel: si existe en la metodología anterior (en_anterior) y en la RNID (en_rnid)."""
+    return d.catalogo.groupby(f"etiqueta_{nivel}")[["en_anterior", "en_rnid"]].any()
+
+
 def ids_por_etiqueta(d: Datos, nivel: str, etiqueta: str, ids=None) -> tuple:
     cat = d.catalogo[d.catalogo[f"etiqueta_{nivel}"] == etiqueta]
     if ids is not None:
@@ -414,11 +468,12 @@ def ids_por_etiqueta(d: Datos, nivel: str, etiqueta: str, ids=None) -> tuple:
 
 
 def tabla_tendencia(d: Datos, unidades, nivel: str, meses: int, min_delitos: int,
-                    ids=None) -> tuple[pd.DataFrame, int]:
+                    ids=None) -> tuple[pd.DataFrame, int, int]:
     """Compara los últimos `meses` meses contra los `meses` anteriores para cada unidad y delito.
 
-    Regresa la tabla ordenada por cambio porcentual y cuántas filas se omitieron por no tener
-    delitos en el periodo anterior (el cambio porcentual no se puede calcular).
+    Regresa la tabla ordenada por cambio porcentual, cuántas filas se omitieron por no tener delitos en el
+    periodo anterior (el cambio porcentual no se puede calcular) y cuántas por corresponder a categorías que
+    solo existen en una de las dos metodologías, cuando los periodos incluyen el cambio de metodología.
     """
     fin = d.fechas[-1]
     inicio_actual = fin - pd.DateOffset(months=meses - 1)
@@ -435,6 +490,12 @@ def tabla_tendencia(d: Datos, unidades, nivel: str, meses: int, min_delitos: int
              .unstack("periodo", fill_value=0).reindex(columns=["previo", "actual"], fill_value=0)
              .rename_axis(columns=None).reset_index())
     tabla = tabla[tabla[["previo", "actual"]].max(axis=1) >= min_delitos]
+    no_comparables = 0
+    if ventana_cruza_cambio(d, meses):
+        existe = vigencia(d, nivel)
+        en_ambas = tabla["delito"].isin(existe.index[existe["en_anterior"] & existe["en_rnid"]])
+        no_comparables = int((~en_ambas).sum())
+        tabla = tabla[en_ambas]
     sin_base = int((tabla["previo"] == 0).sum())
     tabla = tabla[tabla["previo"] > 0].copy()
     tabla["cambio_pct"] = (tabla["actual"] - tabla["previo"]) / tabla["previo"] * 100
@@ -442,7 +503,7 @@ def tabla_tendencia(d: Datos, unidades, nivel: str, meses: int, min_delitos: int
     pob = {u.nombre: pob_actual.reindex(list(u.cves)).sum(min_count=1) for u in unidades}
     tabla["tasa_actual"] = tabla["actual"] / tabla["zona"].map(pob).astype("float64") * 100_000
     tabla = tabla.sort_values(["cambio_pct", "actual"], ascending=False, ignore_index=True)
-    return tabla, sin_base
+    return tabla, sin_base, no_comparables
 
 
 def ventana_cruza_cambio(d: Datos, meses: int) -> bool:
