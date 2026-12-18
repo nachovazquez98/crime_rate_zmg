@@ -31,7 +31,8 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
         f"{len(d.municipios):,} municipios del país, de {dp.mes_texto(d.fechas[0])} a "
         f"{dp.mes_texto(d.fechas[-1])}. Las cifras se presentan en números absolutos y como tasas por cada 100 "
         "mil habitantes, calculadas con la población del Consejo Nacional de Población (CONAPO). Los datos se "
-        "descargan de las fuentes oficiales y se actualizan automáticamente cada mes.")
+        "descargan de las fuentes oficiales y se actualizan automáticamente: el SESNSP publica cifras nuevas cada mes "
+        f"y la aplicación verifica cada {dp.HORAS_ENTRE_REVISIONES} horas si están disponibles.")
 
     st.header("Panorama nacional")
     ui.metricas(d, dp.unidad_nacional(d))

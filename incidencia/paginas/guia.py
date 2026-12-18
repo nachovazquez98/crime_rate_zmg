@@ -131,8 +131,7 @@ def pagina(d: dp.Datos) -> None:
     st.header("Fuentes de datos")
     st.markdown(
         f"- **Delitos:** [Datos abiertos de incidencia delictiva del SESNSP]({dx.URL_SESNSP}), cifras municipales "
-        "del fuero común. La aplicación consulta esa página, descarga los archivos vigentes y verifica cada 6 "
-        "horas si existen datos nuevos.\n"
+        "del fuero común. La aplicación consulta esa página y descarga los archivos vigentes.\n"
         f"- **Población:** CONAPO, [Reconstrucción y proyecciones de la población de los municipios de México "
         f"1990-2040]({URL_CONAPO_PAGINA}); población a mitad de año interpolada a cada mes.\n"
         f"- **Zonas metropolitanas:** SEDATU, CONAPO e INEGI, [Metrópolis de México 2020]({dx.URL_METROPOLIS}).\n"
@@ -144,6 +143,21 @@ def pagina(d: dp.Datos) -> None:
         archivos = archivos.reindex(columns=list(columnas)).rename(columns=columnas)
         archivos["Años"] = archivos["Años"].map(lambda a: f"{a[0]}–{a[1]}" if isinstance(a, list) else a)
         st.dataframe(archivos, hide_index=True)
+
+    st.subheader("Actualización de los datos")
+    st.markdown(
+        "- El SESNSP publica cifras nuevas una vez al mes.\n"
+        f"- La aplicación consulta la página del SESNSP como máximo cada {dp.HORAS_ENTRE_REVISIONES} horas. La "
+        "consulta se realiza cuando alguien utiliza la aplicación; no existe un proceso en segundo plano.\n"
+        "- Si hay archivos nuevos, la aplicación los descarga y procesa automáticamente (alrededor de 30 "
+        "segundos) y muestra el avance a la persona que la está utilizando. Si no hay cambios, continúa con los "
+        "datos actuales.\n"
+        "- Si la descarga falla, se conservan los datos anteriores.\n"
+        "- Cuando la aplicación se reinicia en el servidor, los datos se descargan de nuevo y se obtiene la "
+        "versión más reciente.\n"
+        "- El botón **Buscar actualización** de la barra lateral realiza la consulta en cualquier momento.\n"
+        f"- **Estado actual:** datos hasta {dp.mes_texto(d.fechas[-1])}; última descarga el "
+        f"{d.meta.get('descargado', '').replace('T', ' a las ')}.")
 
     st.header("Criterios y limitaciones")
     principales = ", ".join(f"{estado} ({pct:.1f} %)" for estado, pct in d.excluidos.head(3).items() if pct > 0)

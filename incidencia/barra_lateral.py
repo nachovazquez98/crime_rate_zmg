@@ -106,7 +106,8 @@ def info_datos(d: dp.Datos) -> None:
     sb = st.sidebar
     sb.divider()
     sb.caption(f"Fuentes: SESNSP (datos hasta **{dp.mes_texto(d.fechas[-1])}**) y CONAPO. Última descarga: "
-               f"{d.meta.get('descargado', '')[:10]}. Los datos se actualizan automáticamente.")
+               f"{d.meta.get('descargado', '')[:10]}. La aplicación verifica cada "
+               f"{dp.HORAS_ENTRE_REVISIONES} horas si hay datos nuevos y los descarga automáticamente.")
     if sb.button("Buscar actualización", key="buscar_actualizacion", icon=":material/refresh:"):
         try:
             with sb, st.spinner("Consultando el sitio del SESNSP…"):
