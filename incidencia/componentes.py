@@ -24,6 +24,7 @@ PALETA = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#17
 # Rosa mexicano: visible con el tema claro y con el oscuro.
 COLOR_REFERENCIA = "#E4007C"
 LINEA_REFERENCIA = "línea rosa punteada"
+COLUMNAS_LEYENDA = 4
 COLOR_SELECCION = "#1f77b4"
 COLOR_RESTO = "#c6dbef"
 # Gris medio para las cifras junto a las barras: legible con fondo claro y oscuro.
@@ -86,12 +87,13 @@ def nota_lectura(texto: str) -> None:
 
 
 def pedir_estado() -> None:
-    st.info("Seleccione un estado o una zona metropolitana en la barra lateral para comparar sus municipios.",
+    st.info("Seleccione un estado en la barra lateral para comparar sus municipios.",
             icon=":material/arrow_back:")
 
 
 def pedir_seleccion(ctx: dp.Contexto) -> None:
-    st.info(f"Seleccione al menos un {ctx.singular} en la barra lateral o utilice el botón **Todos**.",
+    st.info(f"Seleccione al menos {ctx.g('un', 'una')} {ctx.singular} en la barra lateral o utilice el botón "
+            "**Todos**.",
             icon=":material/arrow_back:")
 
 
@@ -215,7 +217,8 @@ def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestam
         x=alt.X("fecha:T", axis=_eje_tiempo(df.index)),
         y=alt.Y("valor:Q", title=titulo_y),
         color=alt.Color("serie:N", title=None, scale=alt.Scale(domain=series_, range=colores),
-                        legend=alt.Legend(orient="bottom", columns=4, labelLimit=320, symbolStrokeWidth=3)),
+                        legend=alt.Legend(orient="bottom", columns=COLUMNAS_LEYENDA, labelLimit=320,
+                                          symbolStrokeWidth=3, symbolLimit=0)),  # 0: todas las series
     )
     tooltip = [alt.Tooltip("serie:N", title="Serie"), alt.Tooltip("fecha:T", title="Fecha", format="%m/%Y"),
                alt.Tooltip("valor:Q", title=titulo_y, format=formato)]
@@ -231,7 +234,9 @@ def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestam
         capas.append(alt.Chart(marca).mark_rule(strokeDash=[3, 3], color="#999").encode(x="fecha:T"))
         capas.append(alt.Chart(marca).mark_text(align="right", baseline="top", dx=-4, dy=4, color="#888",
                                                 fontSize=11).encode(x="fecha:T", y=alt.value(0), text="texto:N"))
-    st.altair_chart(alt.layer(*capas).properties(height=altura))
+    # La altura incluye la leyenda: se suma su espacio para que el área de la gráfica no se reduzca.
+    filas_leyenda = -(-len(series_) // COLUMNAS_LEYENDA)
+    st.altair_chart(alt.layer(*capas).properties(height=altura + 22 * max(0, filas_leyenda - 2)))
     st.caption("Al colocar el cursor sobre las líneas se muestran los valores; al seleccionar un elemento de la "
                "leyenda se resalta esa serie.")
 
@@ -249,12 +254,12 @@ def mapa_calor(df: pd.DataFrame, periodo: str, titulo: str, formato: str = ",.0f
     datos = tabla.rename_axis("periodo").reset_index().melt("periodo", var_name="serie", value_name="valor")
     grafica = alt.Chart(datos).mark_rect().encode(
         x=alt.X("periodo:O", title=None, sort=list(tabla.index), axis=alt.Axis(labelAngle=-45, labelOverlap=True)),
-        y=alt.Y("serie:N", title=None, sort=orden, axis=alt.Axis(labelLimit=260)),
+        y=alt.Y("serie:N", title=None, sort=orden, axis=alt.Axis(labelLimit=260, labelOverlap=False)),
         color=alt.Color("valor:Q", title=titulo, scale=alt.Scale(scheme="orangered"),
-                        legend=alt.Legend(orient="bottom", gradientLength=320)),
+                        legend=alt.Legend(orient="bottom", gradientLength=320, titleLimit=500)),
         tooltip=[alt.Tooltip("serie:N", title="Serie"), alt.Tooltip("periodo:O", title="Periodo"),
                  alt.Tooltip("valor:Q", title=titulo, format=formato)],
-    ).properties(height=max(160, 24 * len(orden)))
+    ).properties(height=max(160, 24 * len(orden)) + 130)  # + etiquetas de periodos y leyenda
     st.altair_chart(grafica)
     st.caption("Los tonos más oscuros corresponden a valores más altos. Las filas se ordenan de mayor a menor "
                "según el último periodo.")
@@ -334,7 +339,7 @@ def descomposicion(serie: pd.Series, titulo_y: str, cambio: Optional[pd.Timestam
     st.markdown("**Serie original y tendencia**")
     grafica_lineas(tabla[["Original", "Tendencia"]], titulo_y, cambio, formato)
     st.markdown("**Estacionalidad y residual**")
-    grafica_lineas(tabla[["Estacionalidad", "Residual"]], titulo_y, cambio, formato, altura=260)
+    grafica_lineas(tabla[["Estacionalidad", "Residual"]], titulo_y, cambio, formato, altura=330)
     tabla_periodos(tabla, "Mensual", archivo, decimales)
 
 

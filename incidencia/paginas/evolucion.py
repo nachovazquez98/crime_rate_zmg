@@ -43,8 +43,10 @@ def _comparar(d: dp.Datos, ctx) -> None:
         indicador = c1.radio("Indicador", list(ui.INDICADORES), key="p_evo_indicador",
                              captions=ui.DESCRIPCION_INDICADORES)
         periodo = ui.selector_periodo("p_evo_periodo", contenedor=c2)
-        ui.inicial("p_evo_grafica", "Líneas" if len(ctx.seleccion) <= 8 else "Mapa de calor")
-        grafica = c3.radio("Gráfica", ["Líneas", "Mapa de calor"], key="p_evo_grafica",
+        # La gráfica inicial depende de cuántos lugares hay elegidos; se recuerda por cada grupo de lugares.
+        clave_grafica = f"p_evo_grafica_{ctx.clave}"
+        ui.inicial(clave_grafica, "Líneas" if len(ctx.seleccion) <= 8 else "Mapa de calor")
+        grafica = c3.radio("Gráfica", ["Líneas", "Mapa de calor"], key=clave_grafica,
                            captions=["Recomendada para pocos lugares.",
                                      "Recomendada para muchos lugares: una fila por lugar y el color indica el valor."])
 
@@ -57,8 +59,8 @@ def _comparar(d: dp.Datos, ctx) -> None:
         st.session_state["evo_anios"] = (desde, hasta)
         ui.explicar("Arrastre los extremos para limitar el periodo de la gráfica.", c4)
         ui.inicial("p_evo_referencia", True)
-        con_referencia = c5.checkbox(f"Incluir {ctx.referencia.nombre}", key="p_evo_referencia")
-        ui.explicar(f"Agrega la referencia como {ui.LINEA_REFERENCIA}.", c5)
+        con_referencia = c5.checkbox("Incluir la referencia", key="p_evo_referencia")
+        ui.explicar(f"Agrega **{ctx.referencia.nombre}** como {ui.LINEA_REFERENCIA}.", c5)
 
     unidades = list(ctx.seleccionadas) + ([ctx.referencia] if con_referencia else [])
     conteos, poblacion = dp.series(d, unidades, ctx.ids)
@@ -78,7 +80,8 @@ def _comparar(d: dp.Datos, ctx) -> None:
         ui.mapa_calor(datos, periodo, titulo, formato, referencia)
     ui.nota_periodo(d, periodo)
     ui.nota_lectura(
-        f"- Cada línea (o fila del mapa de calor) es uno de los {ctx.plural} elegidos en la barra lateral"
+        f"- Cada línea (o fila del mapa de calor) es {ctx.g('uno de los', 'una de las')} {ctx.plural} "
+        f"{ctx.g('elegidos', 'elegidas')} en la barra lateral"
         + (f"; la **{ui.LINEA_REFERENCIA}** es {ctx.referencia.nombre}.\n" if con_referencia else ".\n")
         + "- Una línea que sube indica más delitos; una que baja, menos.\n"
         "- Para agregar o quitar lugares, modifique la selección en la barra lateral (paso 2).")
@@ -88,14 +91,16 @@ def _comparar(d: dp.Datos, ctx) -> None:
 def _tendencia(d: dp.Datos, ctx) -> None:
     opciones = [ctx.referencia.nombre, *ctx.seleccion]
     clave = f"p_evo_desc_{ctx.clave}"
-    inicial_ = opciones[1] if len(opciones) > 1 else opciones[0]
+    inicial_ = opciones[0]  # la referencia: panorama general del nivel elegido
     ui.inicial(clave, inicial_)
     if st.session_state[clave] not in opciones:  # se quitó de la selección
         st.session_state[clave] = inicial_
     with ui.panel_opciones():
         c1, c2 = st.columns([2, 1.4])
         nombre = c1.selectbox("Lugar", opciones, key=clave)
-        ui.explicar(f"La referencia o alguno de los {ctx.plural} elegidos en la barra lateral.", c1)
+        ui.explicar(f"Inicialmente se muestra la referencia ({ctx.referencia.nombre}); también puede elegirse "
+                    f"{ctx.g('alguno de los', 'alguna de las')} {ctx.plural} {ctx.g('elegidos', 'elegidas')} en la "
+                    "barra lateral.", c1)
         ui.inicial("p_evo_desc_ind", "Tasa por 100 mil hab.")
         indicador = c2.radio("Indicador", list(ui.INDICADORES), key="p_evo_desc_ind",
                              captions=ui.DESCRIPCION_INDICADORES)
@@ -126,7 +131,8 @@ def _aporte(d: dp.Datos, ctx) -> None:
     st.subheader(f"Aporte de cada {ctx.singular} al total de delitos")
     ui.streamgraph(conteos, f"{ctx.delito}: aporte de cada {ctx.singular}", d.cambio_metodologia)
     ui.nota_lectura(
-        f"- Cada franja de color es un {ctx.singular}; mientras más ancha, más delitos aporta en ese momento.\n"
+        f"- Cada franja de color es {ctx.g('un', 'una')} {ctx.singular}; mientras más ancha, más delitos aporta en "
+        "ese momento.\n"
         "- La altura total es la suma de los lugares elegidos.\n"
         "- Se muestran los 10 lugares con más delitos; los demás se agrupan en *Resto*.")
     ultimos = conteos.iloc[-12:].sum().sort_values(ascending=False)

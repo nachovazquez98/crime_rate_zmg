@@ -2,6 +2,28 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.2.0] - 2026-12-18
+
+### Cambiado
+
+- Nivel Municipios: se elige el estado y su metrópoli más poblada se elige automáticamente, con sus municipios seleccionados y el total de la metrópoli como referencia; se puede cambiar a otra metrópoli del estado o a «Ninguna» (total del estado). Mismo comportamiento en los 32 estados.
+- La referencia de una metrópoli se identifica por su tipo (por ejemplo, «Total zona metropolitana de Guadalajara») para no confundirla con el municipio o el estado del mismo nombre.
+- *Tendencia y estacionalidad* y *Tipos de delito* inician con la referencia en lugar del primer lugar elegido.
+- En *Evolución*, el tipo de gráfica inicial depende de cuántos lugares hay elegidos (mapa de calor si son más de 8) y se recuerda por cada grupo de lugares.
+- La casilla de la referencia dice «Incluir la referencia» y la explicación indica cuál es.
+
+### Corregido
+
+- Concordancia de género en el nivel Zonas metropolitanas («todas las zonas metropolitanas», «una zona metropolitana»).
+- El mapa de calor muestra el nombre de todas las filas y su altura incluye las etiquetas y la leyenda.
+- La leyenda de las gráficas de líneas muestra todas las series (antes resumía «…N entries») y la gráfica no se reduce cuando hay muchas.
+- El nombre de la metrópoli ya no se recorta en la barra lateral ni la columna *Lugar* en *Delitos al alza*.
+- Se explica el cambio porcentual vacío de los delitos que solo existen en la metodología 2026.
+
+### Eliminado
+
+- Agrupación particular *Guadalajara (AMG, 10 municipios)*: solo se usan las 92 metrópolis oficiales, igual para todos los estados.
+
 ## [2.1.0] - 2026-12-18
 
 ### Cambiado

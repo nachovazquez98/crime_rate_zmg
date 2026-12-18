@@ -20,7 +20,7 @@ def pagina(d: dp.Datos, ctx) -> None:
     opciones = [ctx.referencia.nombre, *ctx.seleccion,
                 *[u.nombre for u in ctx.unidades if u.nombre not in ctx.seleccion]]
     clave = f"p_del_lugar_{ctx.clave}"
-    ui.inicial(clave, ctx.seleccion[0] if ctx.seleccion else ctx.referencia.nombre)
+    ui.inicial(clave, ctx.referencia.nombre)  # panorama general del nivel elegido
     if st.session_state[clave] not in opciones:
         st.session_state[clave] = ctx.referencia.nombre
     ventanas = dp.opciones_ventana(d)
@@ -32,8 +32,8 @@ def pagina(d: dp.Datos, ctx) -> None:
     with ui.panel_opciones():
         c1, c2, c3 = st.columns([1.6, 2, 1.1])
         nombre = c1.selectbox("Lugar", opciones, key=clave)
-        ui.explicar("Primero la referencia, después los lugares elegidos en la barra lateral y al final el resto.",
-                    c1)
+        ui.explicar(f"Inicialmente se muestra la referencia ({ctx.referencia.nombre}). La lista sigue con los "
+                    "lugares elegidos en la barra lateral y al final el resto.", c1)
         nivel = dp.NIVELES_DELITO[c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel",
                                            captions=ui.DESCRIPCION_NIVELES_DELITO)]
         opcion = c3.selectbox("Periodo", ventanas, key="p_del_ventana")
@@ -47,7 +47,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         st.info("No hay delitos registrados con los filtros actuales en ese periodo.")
         return
 
-    st.subheader(f"Delitos más frecuentes en {nombre}")
+    st.subheader(f"Delitos más frecuentes: {nombre}")
     st.caption(f"Periodo: {dp.texto_ventana(d, opcion)}.")
     _barras(tabla.head(15))
     ui.explicar("Cada barra es un delito; la cifra a la derecha es el porcentaje que representa del total. Se "
@@ -62,10 +62,11 @@ def pagina(d: dp.Datos, ctx) -> None:
         "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f"),
     })
     ui.explicar("**Año anterior:** delitos en los mismos meses del año previo · **Cambio %:** positivo si "
-                "aumentaron, negativo si disminuyeron.")
+                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) cuando el delito no tuvo "
+                "registros en el año anterior, como ocurre con los delitos que solo existen en la metodología 2026.")
     ui.boton_csv(vista, "tipos_de_delito", indice=False)
 
-    st.subheader(f"Evolución de los principales delitos en {nombre}")
+    st.subheader(f"Evolución de los principales delitos: {nombre}")
     categorias_todas = list(tabla.index)
     clave_cat = f"p_del_cats_{ctx.clave}_{nombre}_{nivel}"
     ui.inicial(clave_cat, categorias_todas[:5])

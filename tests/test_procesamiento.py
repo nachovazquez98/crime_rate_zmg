@@ -51,7 +51,7 @@ def test_municipio_sin_poblacion_cuenta_delitos_pero_no_tasa(datos):
 def test_metropolis(datos):
     metros = {u.nombre: u for u in dp.unidades_metropolis(datos)}
     assert len(metros["Guadalajara"].cves) == 7
-    assert len(metros["Guadalajara (AMG, 10 municipios)"].cves) == 10
+    assert not any("AMG" in nombre for nombre in metros), "solo metrópolis oficiales, sin agrupaciones particulares"
     assert set(metros["La Laguna"].entidad.split(", ")) == {"Coahuila", "Durango"}
     assert 24059 in metros["San Luis Potosí"].cves, "Villa de Pozos se suma a la metrópoli de su municipio de origen"
     solo_jalisco = {u.nombre for u in dp.unidades_metropolis(datos, cve_ent=14)}
@@ -62,11 +62,21 @@ def test_metropolis(datos):
 def test_municipios_de_una_metropoli_con_su_total_como_referencia(datos):
     referencia = dp.unidad_metropoli(datos, "Guadalajara")
     municipios = dp.unidades_municipios(datos, cves=referencia.cves)
-    assert referencia.nombre == "Total Guadalajara"
+    assert referencia.nombre == "Total zona metropolitana de Guadalajara"
     assert len(municipios) == 7
     conteos, _ = dp.series(datos, [referencia, *municipios])
     assert np.allclose(conteos[referencia.nombre], conteos[[m.nombre for m in municipios]].sum(axis=1))
     assert dp.metropoli_de(datos)[14039] == "Guadalajara"
+
+
+def test_metropolis_del_estado_de_la_mas_poblada_a_la_menos_poblada(datos):
+    jalisco = [m.nombre for m in dp.metropolis_del_estado(datos, 14)]
+    assert jalisco[0] == "Guadalajara" and "Puerto Vallarta" in jalisco
+    # La Laguna abarca Coahuila y Durango: aparece en los dos estados con todos sus municipios.
+    for cve_ent in (5, 10):
+        laguna = dp.metropolis_del_estado(datos, cve_ent)[0]
+        assert laguna.nombre == "La Laguna" and len(laguna.cves) == 2
+    assert all(dp.metropolis_del_estado(datos, cve) for cve in dp.estados(datos).index)
 
 
 def test_filtro_de_delito(datos):

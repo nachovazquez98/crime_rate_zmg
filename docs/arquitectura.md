@@ -50,7 +50,7 @@ Los archivos se escriben primero con extensión `.tmp` y se reemplazan al final;
 
 Una `Unidad` es un nombre y una tupla de claves municipales (`cves`). Un estado, una metrópoli y un municipio se representan igual, por lo que las mismas funciones sirven para todos los niveles. Las series se calculan con una matriz nacional mes × municipio (en caché por filtro de delito) multiplicada por una matriz de pertenencia.
 
-Para agregar una agrupación de municipios adicional (como el AMG de 10 municipios), basta con añadirla a `METROPOLIS_ADICIONALES` en `procesamiento.py`.
+Solo se usan las 92 metrópolis oficiales, sin agrupaciones particulares de un estado, para que todos los estados se comporten igual. `procesamiento.metropolis_del_estado` las ordena por población dentro del estado; la barra lateral elige la primera al seleccionar un estado en el nivel Municipios.
 
 ## Estado de los controles
 

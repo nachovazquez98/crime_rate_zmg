@@ -27,7 +27,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         return
     ui.subtitulo(d, ctx)
 
-    alcances = ["Selección", f"Todos los {ctx.plural}"]
+    alcances = ["Selección", f"{ctx.g('Todos los', 'Todas las')} {ctx.plural}"]
     ui.inicial("p_alza_alcance", alcances[0])
     if st.session_state["p_alza_alcance"] not in alcances:
         st.session_state["p_alza_alcance"] = alcances[0]
@@ -42,15 +42,16 @@ def pagina(d: dp.Datos, ctx) -> None:
                                            captions=ui.DESCRIPCION_NIVELES_DELITO)]
         alcance = c3.radio("Lugares", alcances, key="p_alza_alcance",
                            captions=["Solo los elegidos en la barra lateral.",
-                                     f"Los {len(ctx.unidades)} {ctx.plural} del nivel elegido."])
+                                     f"{ctx.g('Los', 'Las')} {len(ctx.unidades)} {ctx.plural} del nivel elegido."])
         c4, c5 = st.columns([1.5, 3])
         ui.inicial("p_alza_minimo", 20)
         minimo = c4.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo")
         ui.explicar("Solo se muestran los casos con al menos esta cantidad de delitos en alguno de los dos periodos. "
                     "Con pocos delitos los porcentajes engañan (pasar de 1 a 3 casos es +200 %).", c4)
         ui.inicial("p_alza_referencia", True)
-        con_referencia = c5.checkbox(f"Incluir {ctx.referencia.nombre}", key="p_alza_referencia")
-        ui.explicar("Agrega la referencia a la tabla para comparar sus aumentos con los de cada lugar.", c5)
+        con_referencia = c5.checkbox("Incluir la referencia", key="p_alza_referencia")
+        ui.explicar(f"Agrega **{ctx.referencia.nombre}** a la tabla para comparar sus aumentos con los de cada "
+                    "lugar.", c5)
 
     meses = VENTANAS[ventana]
     unidades = list(ctx.seleccionadas) if alcance == alcances[0] else list(ctx.unidades)
@@ -83,7 +84,9 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.explicar("**Periodo anterior** y **Periodo reciente:** delitos registrados en cada periodo · **Cambio %:** "
                 "aumento respecto al periodo anterior · **Tasa:** delitos del periodo reciente por cada 100 mil "
                 "habitantes. Al hacer clic en el encabezado de una columna, la tabla se ordena por esa columna.")
+    ancho_lugar = min(320, 30 + 7 * int(vista["Lugar"].str.len().max()))  # para que el nombre se lea completo
     st.dataframe(vista, hide_index=True, column_config={
+        "Lugar": st.column_config.TextColumn(width=ancho_lugar),
         "Periodo anterior": ui.columna_entera(),
         "Periodo reciente": ui.columna_entera(),
         "Cambio %": st.column_config.NumberColumn(format="%+.0f"),

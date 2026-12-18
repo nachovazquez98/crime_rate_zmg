@@ -117,11 +117,12 @@ def pagina(d: dp.Datos) -> None:
         "- **Metrópoli municipal (22):** un solo municipio de 300 mil habitantes o más, relevante para su estado, "
         "que no forma parte de una zona metropolitana.\n"
         "- **Zona conurbada (22):** municipios integrados en torno a una ciudad de 50 mil a 100 mil habitantes.\n\n"
-        "Se incluye además **Guadalajara (AMG, 10 municipios)**, la definición estatal del Área Metropolitana de "
-        "Guadalajara con la que inició este proyecto; la zona metropolitana oficial de Guadalajara tiene 7 "
-        "municipios.\n\n"
-        "En **Municipios › Por zona metropolitana** se comparan los municipios de una metrópoli entre sí, con el "
-        "total de la zona como referencia. La tabla siguiente contiene el catálogo completo.")
+        "Todos los estados tienen al menos una metrópoli. En el nivel **Municipios**, al elegir un estado se "
+        "elige automáticamente su metrópoli más poblada: sus municipios quedan seleccionados y el total de la "
+        "metrópoli sirve como referencia. Es posible cambiar a otra metrópoli del estado o elegir «Ninguna» para "
+        "comparar con el total del estado. Si la metrópoli abarca varios estados, su total incluye todos sus "
+        "municipios; si está formada por un solo municipio, la referencia es el total del estado. La tabla "
+        "siguiente contiene el catálogo completo.")
     catalogo = d.metropolis.join(d.municipios[["municipio", "entidad"]], on="cve_mun")
     st.dataframe(catalogo, hide_index=True, height=250,
                  column_config={"metropoli": "Metrópoli", "tipo": "Tipo", "cve_mun": "Clave INEGI",

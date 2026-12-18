@@ -17,9 +17,10 @@ def pagina(d: dp.Datos, ctx) -> None:
     plural = ctx.plural if ctx else "lugares"
     ui.encabezado(
         "Comparar lugares",
-        f"Esta sección ordena **todos los {plural}** de mayor a menor según el indicador que se elija. Sirve para "
-        "identificar los lugares con más y menos delitos y para saber si cada uno está por encima o por debajo de "
-        "la referencia (el total nacional, estatal o metropolitano).")
+        f"Esta sección ordena **{ctx.g('todos los', 'todas las') if ctx else 'todos los'} {plural}** de mayor a "
+        "menor según el indicador que se elija. Sirve para identificar los lugares con más y menos delitos y para "
+        "saber si cada uno está por encima o por debajo de la referencia (el total nacional, estatal o "
+        "metropolitano).")
     if ctx is None:
         ui.pedir_estado()
         return
@@ -58,14 +59,17 @@ def pagina(d: dp.Datos, ctx) -> None:
     mostrar = tabla
     if len(tabla) > MAXIMO_GRAFICA:
         ui.inicial("p_comp_todos", False)
-        if not st.toggle(f"Mostrar los {len(tabla)} {ctx.plural} en la gráfica", key="p_comp_todos"):
+        etiqueta = f"Mostrar {ctx.g('los', 'las')} {len(tabla)} {ctx.plural} en la gráfica"
+        if not st.toggle(etiqueta, key="p_comp_todos"):
             mostrar = tabla.head(MAXIMO_GRAFICA)
-            ui.explicar(f"La gráfica muestra los primeros {MAXIMO_GRAFICA} para que sea legible; la tabla de abajo "
-                        "incluye todos. Active el interruptor para verlos todos en la gráfica.")
+            ui.explicar(f"La gráfica muestra {ctx.g('los primeros', 'las primeras')} {MAXIMO_GRAFICA} para que sea "
+                        f"legible; la tabla de abajo {ctx.g('incluye todos', 'incluye todas')}. Active el interruptor "
+                        f"para {ctx.g('verlos todos', 'verlas todas')} en la gráfica.")
     ui.barras_ranking(mostrar, columna, orden, ctx.seleccion, (ctx.referencia.nombre, referencia[columna]),
                       FORMATOS[columna])
     ui.nota_lectura(
-        f"- Cada barra es un {ctx.singular}. La **{ui.LINEA_REFERENCIA}** es el valor de **{ctx.referencia.nombre}**: "
+        f"- Cada barra es {ctx.g('un', 'una')} {ctx.singular}. La **{ui.LINEA_REFERENCIA}** es el valor de "
+        f"**{ctx.referencia.nombre}**: "
         "las barras que la rebasan están por encima de la referencia.\n"
         + ("- Rojo indica que los delitos aumentaron; verde, que disminuyeron.\n" if columna == "cambio_pct" else
            "- Las barras en azul intenso son los lugares elegidos en la barra lateral; las claras, el resto.\n")

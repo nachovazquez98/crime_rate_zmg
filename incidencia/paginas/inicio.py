@@ -48,8 +48,9 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
         "Después, abrir una sección del menú superior. Cada sección explica al inicio lo que muestra y cada "
         "opción indica debajo lo que hace.")
     st.info("**Ejemplo.** Para comparar los municipios de la zona metropolitana de Monterrey en homicidio doloso: "
-            "en el paso 1 elegir **Municipios** › **Por zona metropolitana** › **Monterrey**; en el paso 3 elegir "
-            "**Homicidio** › **Homicidio doloso**; después abrir **Comparar lugares** en el menú superior.",
+            "en el paso 1 elegir **Municipios** y el estado **Nuevo León** (su zona metropolitana, Monterrey, se "
+            "elige automáticamente con sus municipios); en el paso 3 elegir **Homicidio** › **Homicidio doloso**; "
+            "después abrir **Comparar lugares** en el menú superior.",
             icon=":material/lightbulb:")
 
     st.header("Secciones")

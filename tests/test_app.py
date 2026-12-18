@@ -4,6 +4,7 @@ from streamlit.navigation import page as modulo_pagina
 from streamlit.testing.v1 import AppTest
 
 from conftest import RAIZ
+from incidencia.barra_lateral import SIN_METROPOLI
 
 PAGINAS = ["inicio", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza", "guia"]
 _hash = getattr(modulo_pagina, "calc_hash", None) or modulo_pagina.calc_md5
@@ -56,7 +57,7 @@ def test_vistas_de_evolucion(app):
         app.radio(key="p_evo_vista").set_value(vista).run()
         sin_errores(app, vista)
     app.radio(key="p_evo_vista").set_value("Comparar en el tiempo").run()
-    app.radio(key="p_evo_grafica").set_value("Mapa de calor").run()
+    app.radio(key="p_evo_grafica_estados").set_value("Mapa de calor").run()
     app.radio(key="p_evo_periodo").set_value("Anual").run()
     app.select_slider[0].set_range(2018, 2022).run()
     sin_errores(app, "mapa de calor anual 2018-2022")
@@ -73,40 +74,70 @@ def test_lo_elegido_se_conserva_al_cambiar_de_pagina(app):
 def test_zonas_metropolitanas(app):
     app.sidebar.radio(key="nivel").set_value("Zonas metropolitanas").run()
     recorrer(app, "Metrópolis")
+    # Concordancia de género: «las zonas metropolitanas», no «los zonas metropolitanas».
+    ir(app, "delitos-al-alza")
+    assert "Todas las zonas metropolitanas" in app.radio(key="p_alza_alcance").options
+    for pagina in ["comparar", "evolucion", "delitos-al-alza"]:
+        ir(app, pagina)
+        textos = [e.value for e in [*app.caption, *app.sidebar.caption, *app.markdown]]
+        assert not any(m in t for t in textos for m in ("los zonas", "un zona ", "zonas metropolitanas elegidos")), pagina
     app.sidebar.radio(key="metro_tipo").set_value("Metrópoli municipal").run()
     sin_errores(app, "metrópolis municipales")
     app.sidebar.radio(key="metro_tipo").set_value("Todas").run()
     app.sidebar.selectbox(key="metro_estado").set_value(14).run()
     opciones = app.sidebar.multiselect(key="sel_metro_Todas_14").options
-    assert "Guadalajara" in opciones and "Guadalajara (AMG, 10 municipios)" in opciones
+    assert "Guadalajara" in opciones and not any("AMG" in o for o in opciones)
     assert "La Laguna" not in opciones
 
 
-def test_municipios_de_un_estado(app):
+def test_municipios_eligen_la_metropoli_del_estado(app):
     app.sidebar.radio(key="nivel").set_value("Municipios").run()
     ir(app, "comparar")
-    assert any("Seleccione un estado o una zona" in i.value for i in app.info)
+    assert any("Seleccione un estado en la barra lateral" in i.value for i in app.info)
     app.sidebar.selectbox(key="mun_estado").set_value(14).run()
-    app.sidebar.button(key="todos_mun_14").click().run()
-    recorrer(app, "Municipios de Jalisco")
+    # Se elige sola la metrópoli más poblada, con sus municipios seleccionados y su total como referencia.
+    assert app.sidebar.selectbox(key="mun_metro_14").value == "Guadalajara"
+    seleccion = app.sidebar.multiselect(key="sel_mun_14_Guadalajara")
+    assert len(seleccion.options) == 11 and len(seleccion.value) == 7
+    recorrer(app, "Jalisco › ZM Guadalajara")
+    ir(app, "evolucion")
+    assert any("Referencia:** Total zona metropolitana de Guadalajara" in c.value for c in app.caption)
     ir(app, "comparar")
     assert "metropoli" in app.dataframe[0].value.columns
 
 
-def test_municipios_de_una_zona_metropolitana(app):
+def test_municipios_sin_metropoli_usan_el_total_del_estado(app):
     app.sidebar.radio(key="nivel").set_value("Municipios").run()
-    app.sidebar.radio(key="mun_agrupar").set_value("Por zona metropolitana").run()
-    app.sidebar.selectbox(key="mun_metro").set_value("Guadalajara").run()
-    assert len(app.sidebar.multiselect(key="sel_munmet_Guadalajara").options) == 7
-    recorrer(app, "ZM Guadalajara")
+    app.sidebar.selectbox(key="mun_estado").set_value(14).run()
+    app.sidebar.selectbox(key="mun_metro_14").set_value(SIN_METROPOLI).run()
+    app.sidebar.button(key="todos_mun_14").click().run()
+    assert len(app.sidebar.multiselect(key="sel_mun_14").value) == 11
+    recorrer(app, "Municipios de Jalisco")
     ir(app, "evolucion")
-    assert any("Referencia:** Total Guadalajara" in c.value for c in app.caption)
+    assert any("Referencia:** Total Jalisco" in c.value for c in app.caption)
+
+
+def test_metropoli_de_un_solo_municipio_usa_el_total_del_estado(app):
+    app.sidebar.radio(key="nivel").set_value("Municipios").run()
+    app.sidebar.selectbox(key="mun_estado").set_value(14).run()
+    app.sidebar.selectbox(key="mun_metro_14").set_value("Puerto Vallarta").run()
+    assert app.sidebar.multiselect(key="sel_mun_14_Puerto Vallarta").value == ["Puerto Vallarta"]
+    ir(app, "evolucion")
+    assert any("Referencia:** Total Jalisco" in c.value for c in app.caption)
+
+
+def test_metropoli_de_varios_estados(app):
+    app.sidebar.radio(key="nivel").set_value("Municipios").run()
+    app.sidebar.selectbox(key="mun_estado").set_value(5).run()
+    assert app.sidebar.selectbox(key="mun_metro_5").value == "La Laguna"
+    assert any("municipios de Durango" in c.value for c in app.sidebar.caption)
+    recorrer(app, "Coahuila › La Laguna")
 
 
 def test_municipio_sin_poblacion(app):
     app.sidebar.radio(key="nivel").set_value("Municipios").run()
     app.sidebar.selectbox(key="mun_estado").set_value(24).run()
-    app.sidebar.multiselect(key="sel_mun_24").set_value(["Villa de Pozos"]).run()
+    app.sidebar.multiselect(key="sel_mun_24_San Luis Potosí").set_value(["Villa de Pozos"]).run()
     recorrer(app, "Villa de Pozos")
     ir(app, "evolucion")
     app.radio(key="p_evo_vista").set_value("Tendencia y estacionalidad").run()

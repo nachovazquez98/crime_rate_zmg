@@ -52,11 +52,11 @@ Todos los cálculos se realizan sobre *unidades*: conjuntos de municipios que se
 | Nivel | Unidades | Referencia |
 |---|---|---|
 | Estados | 32 entidades federativas | Nacional |
-| Zonas metropolitanas | 92 metrópolis oficiales, más la agrupación adicional *Guadalajara (AMG, 10 municipios)* | Nacional |
-| Municipios por estado | Municipios de la entidad elegida | Total del estado |
-| Municipios por zona metropolitana | Municipios de la metrópoli elegida | Total de la metrópoli |
+| Zonas metropolitanas | 92 metrópolis oficiales | Nacional |
+| Municipios (con metrópoli) | Municipios de la entidad elegida; se seleccionan los de la metrópoli elegida | Total de la metrópoli |
+| Municipios (opción «Ninguna») | Municipios de la entidad elegida | Total del estado |
 
-**Área Metropolitana de Guadalajara.** La zona metropolitana oficial de Guadalajara tiene 7 municipios. Se conserva además la definición estatal de 10 municipios (se suman Acatlán de Juárez, Ixtlahuacán de los Membrillos y Zapotlanejo), con la que inició este proyecto.
+**Metrópoli de cada estado.** Todos los estados tienen al menos una metrópoli. Al elegir un estado en el nivel Municipios se elige automáticamente la metrópoli con más población dentro del estado; el criterio es el mismo para los 32 estados y no hay agrupaciones particulares. Si la metrópoli abarca varios estados (por ejemplo, Ciudad de México o La Laguna), su total incluye todos sus municipios. Si la metrópoli está formada por un solo municipio (metrópoli municipal), la referencia es el total del estado, porque el total de la metrópoli sería igual al municipio.
 
 **Municipios nuevos.** Villa de Pozos (San Luis Potosí), Eldorado y Juan José Ríos (Sinaloa) se crearon después de la proyección de CONAPO. Sus delitos se suman al total de su estado; Villa de Pozos y Eldorado se suman también a la metrópoli de su municipio de origen (San Luis Potosí y Culiacán, respectivamente). No se calcula su tasa.
 

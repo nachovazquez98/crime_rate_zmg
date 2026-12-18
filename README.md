@@ -8,11 +8,9 @@ Aplicación web para consultar y comparar la **incidencia delictiva del fuero co
 
 Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública (SESNSP) y la población municipal del Consejo Nacional de Población (CONAPO). La aplicación descarga, procesa y actualiza los datos de forma automática; no es necesario descargar archivos manualmente.
 
-El proyecto comenzó como un análisis de la Zona Metropolitana de Guadalajara (ZMG) y ahora cubre todo el país.
-
 ## Características
 
-- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. Los municipios se agrupan por estado o por zona metropolitana; en el segundo caso, el total de la zona sirve como referencia.
+- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli sirve como referencia. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
 - **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
 - **Filtro de delitos.** Tipo, subtipo y modalidad, aplicado en todas las secciones.

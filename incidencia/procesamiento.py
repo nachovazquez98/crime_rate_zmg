@@ -36,12 +36,6 @@ MUNICIPIO_DE_ORIGEN = {
     25019: 25006,  # Eldorado        <- Culiacán
 }
 
-# Agrupaciones adicionales a las 92 metrópolis oficiales: {nombre: (tipo, [cve_mun, ...])}.
-METROPOLIS_ADICIONALES = {
-    "Guadalajara (AMG, 10 municipios)": (
-        "Definición estatal", [14039, 14120, 14098, 14101, 14097, 14070, 14044, 14051, 14124, 14002]),
-}
-
 # Si el SESNSP publica datos nuevos, la app los descarga sola (se revisa cada 6 horas).
 ACTUALIZAR_AUTOMATICAMENTE = True
 HORAS_ENTRE_REVISIONES = 6
@@ -93,6 +87,14 @@ class Contexto:
     @property
     def seleccionadas(self) -> tuple:
         return tuple(self.unidad(n) for n in self.seleccion)
+
+    def g(self, masculino: str, femenino: str) -> str:
+        """Concordancia de género con el sustantivo del nivel (las zonas metropolitanas son femeninas)."""
+        return genero(self.nivel, masculino, femenino)
+
+
+def genero(nivel: str, masculino: str, femenino: str) -> str:
+    return femenino if nivel == "Zonas metropolitanas" else masculino
 
 
 # ----------------------------------------------------------------------------- carga
@@ -152,9 +154,7 @@ def _cargar_metropolis(municipios: pd.DataFrame) -> pd.DataFrame:
     hijos = [{"metropoli": fila.metropoli, "tipo": fila.tipo, "cve_mun": hijo}
              for hijo, origen in MUNICIPIO_DE_ORIGEN.items()
              for fila in metro[metro["cve_mun"] == origen].itertuples()]
-    extra = [{"metropoli": nombre, "tipo": tipo, "cve_mun": c}
-             for nombre, (tipo, cves) in METROPOLIS_ADICIONALES.items() for c in cves]
-    metro = pd.concat([metro, pd.DataFrame(hijos), pd.DataFrame(extra)], ignore_index=True)
+    metro = pd.concat([metro, pd.DataFrame(hijos)], ignore_index=True)
     return metro[metro["cve_mun"].isin(municipios.index)].drop_duplicates(["metropoli", "cve_mun"])
 
 
@@ -200,14 +200,24 @@ def unidades_municipios(d: Datos, cve_ent: Optional[int] = None, cves=None) -> t
 
 
 def unidad_metropoli(d: Datos, nombre: str) -> Unidad:
+    """Total de una metrópoli (todos sus municipios, aunque estén en varios estados), como referencia."""
     metro = next(u for u in unidades_metropolis(d) if u.nombre == nombre)
-    return Unidad(f"Total {nombre}", metro.cves, metro.entidad, metro.tipo)
+    return Unidad(f"Total {metro.tipo.lower()} de {nombre}", metro.cves, metro.entidad, metro.tipo)
+
+
+def metropolis_del_estado(d: Datos, cve_ent: int) -> tuple:
+    """Metrópolis con municipios en el estado, de la más poblada a la menos poblada (población dentro del estado)."""
+    ultima = d.poblacion.iloc[-1]
+
+    def poblacion_en_estado(u: Unidad) -> float:
+        return float(ultima.reindex([c for c in u.cves if c // 1000 == cve_ent]).sum())
+
+    return tuple(sorted(unidades_metropolis(d, cve_ent=cve_ent), key=poblacion_en_estado, reverse=True))
 
 
 def metropoli_de(d: Datos) -> pd.Series:
-    """cve_mun -> metrópoli oficial a la que pertenece (sin las agrupaciones adicionales)."""
-    oficiales = d.metropolis[~d.metropolis["metropoli"].isin(METROPOLIS_ADICIONALES)]
-    return oficiales.drop_duplicates("cve_mun").set_index("cve_mun")["metropoli"]
+    """cve_mun -> metrópoli oficial a la que pertenece."""
+    return d.metropolis.drop_duplicates("cve_mun").set_index("cve_mun")["metropoli"]
 
 
 def estados(d: Datos) -> pd.Series:
