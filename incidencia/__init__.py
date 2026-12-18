@@ -8,4 +8,4 @@ Módulos:
 * ``barra_lateral``: qué se compara, la selección y el filtro de delito.
 * ``app`` y ``paginas``: la app de Streamlit.
 """
-__version__ = "2.0.0"
+__version__ = "2.1.0"

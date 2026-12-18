@@ -13,10 +13,10 @@ NIVELES = {
     "Municipios": "Municipios de un estado o de una zona metropolitana",
 }
 TIPOS_METROPOLI = ["Todas", "Zona metropolitana", "Metrópoli municipal", "Zona conurbada"]
-AYUDA_TIPOS = ("Delimitación oficial Metrópolis de México 2020 (SEDATU, CONAPO, INEGI). "
-               "**Zona metropolitana**: varios municipios integrados con 200 mil habitantes o más. "
-               "**Metrópoli municipal**: un solo municipio de 300 mil habitantes o más. "
-               "**Zona conurbada**: municipios integrados alrededor de una ciudad de 50 mil a 100 mil habitantes.")
+DESCRIPCION_TIPOS = ["Las 92 metrópolis.",
+                     "Varios municipios integrados con 200 mil habitantes o más.",
+                     "Un solo municipio de 300 mil habitantes o más.",
+                     "Municipios alrededor de una ciudad de 50 mil a 100 mil habitantes."]
 
 
 def conservar_widgets() -> None:
@@ -28,7 +28,10 @@ def conservar_widgets() -> None:
 
 def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     sb = st.sidebar
+    sb.markdown("**Filtros del análisis**")
+    sb.caption("Se aplican a todas las secciones del menú superior.")
     sb.subheader("1. Nivel de análisis")
+    sb.caption("Tipo de lugar que se compara.")
     ui.inicial("nivel", "Estados")
     nivel = sb.radio("Nivel de análisis", list(NIVELES), captions=list(NIVELES.values()), key="nivel",
                      label_visibility="collapsed")
@@ -41,11 +44,11 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
 
     elif nivel == "Zonas metropolitanas":
         ui.inicial("metro_tipo", "Todas")
-        tipo = sb.selectbox("Tipo de metrópoli", TIPOS_METROPOLI, key="metro_tipo", help=AYUDA_TIPOS)
+        tipo = sb.radio("Tipo de metrópoli", TIPOS_METROPOLI, key="metro_tipo", captions=DESCRIPCION_TIPOS)
         ui.inicial("metro_estado", 0)
         cve = sb.selectbox("Entidad", [0, *estados.index], key="metro_estado",
-                           format_func=lambda c: "Todas las entidades" if c == 0 else estados[c],
-                           help="Muestra únicamente las metrópolis con municipios en la entidad seleccionada.")
+                           format_func=lambda c: "Todas las entidades" if c == 0 else estados[c])
+        sb.caption("Muestra solo las metrópolis con municipios en el estado elegido.")
         unidades = dp.unidades_metropolis(d, None if tipo == "Todas" else tipo, cve or None)
         referencia = nacional
         plural, singular, clave = "zonas metropolitanas", "zona metropolitana", f"metro_{tipo}_{cve}"
@@ -54,8 +57,8 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     else:
         ui.inicial("mun_agrupar", "Por estado")
         agrupar = sb.radio("Agrupar municipios", ["Por estado", "Por zona metropolitana"], key="mun_agrupar",
-                           horizontal=True, help="Al elegir una zona metropolitana se comparan sus municipios "
-                                                 "entre sí, con el total de la zona como referencia.")
+                           captions=["Municipios de un estado, comparados con el total del estado.",
+                                     "Municipios de una metrópoli, comparados con el total de la metrópoli."])
         plural, singular = "municipios", "municipio"
         if agrupar == "Por estado":
             cve = sb.selectbox("Estado", list(estados.index), index=None, placeholder="Seleccione un estado",
@@ -68,7 +71,7 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
         else:
             metros = [u.nombre for u in dp.unidades_metropolis(d)]
             nombre = sb.selectbox("Zona metropolitana", metros, index=None, key="mun_metro",
-                                  placeholder="Seleccione una zona metropolitana", help=AYUDA_TIPOS)
+                                  placeholder="Seleccione una zona metropolitana")
             if nombre is None:
                 sb.info("Seleccione una zona metropolitana para comparar sus municipios.")
                 return None
@@ -77,25 +80,28 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
             titulo, clave = f"Municipios de {nombre} ({referencia.tipo.lower()})", f"munmet_{nombre}"
 
     # Unidades que aparecen en las gráficas
-    sb.subheader("2. Selección")
+    sb.subheader("2. Lugares para las gráficas")
+    sb.caption(f"Los {plural} elegidos aparecen en las gráficas de Evolución, Tipos de delito y Delitos al alza. "
+               f"La sección Comparar lugares muestra siempre todos y resalta los elegidos.")
     nombres = [u.nombre for u in unidades]
     por_poblacion = dp.poblacion_reciente(d, unidades).sort_values(ascending=False).index.tolist()
     clave_sel = f"sel_{clave}"
     ui.inicial(clave_sel, por_poblacion[:5])
-    sb.multiselect(f"{plural.capitalize()} para las gráficas", nombres, key=clave_sel,
-                   placeholder=f"Seleccione {plural}",
-                   help=f"Se utilizan en Evolución, Tipos de delito y Delitos al alza. La sección Comparar "
-                        f"muestra todos los {plural} y resalta los seleccionados.")
-    c1, c2, c3 = sb.columns(3)
-    c1.button("Todos", on_click=ui.poner, args=(clave_sel, nombres), key=f"todos_{clave}",
-              help=f"Seleccionar los {len(nombres)} {plural}")
-    c2.button("Top 10", on_click=ui.poner, args=(clave_sel, por_poblacion[:10]), key=f"top_{clave}",
-              help=f"Seleccionar los 10 {plural} con más población")
-    c3.button("Ninguno", on_click=ui.poner, args=(clave_sel, []), key=f"ninguno_{clave}",
-              help="Quitar la selección")
-    sb.caption(f"Referencia de comparación: **{referencia.nombre}**.")
+    sb.multiselect(f"{plural.capitalize()} elegidos", nombres, key=clave_sel, placeholder=f"Seleccione {plural}")
+    botones = sb.container(horizontal=True, gap="small")
+    botones.button("Todos", on_click=ui.poner, args=(clave_sel, nombres), key=f"todos_{clave}",
+                   help=f"Seleccionar los {len(nombres)} {plural}")
+    botones.button("Top 10", on_click=ui.poner, args=(clave_sel, por_poblacion[:10]), key=f"top_{clave}",
+                   help=f"Seleccionar los 10 {plural} con más población")
+    botones.button("Ninguno", on_click=ui.poner, args=(clave_sel, []), key=f"ninguno_{clave}",
+                   help="Quitar la selección")
+    sb.caption(f"**Todos:** los {len(nombres)} {plural} · **Top 10:** los 10 con más población · **Ninguno:** "
+               f"vacía la lista.")
+    sb.caption(f"Referencia de comparación: **{referencia.nombre}** ({ui.LINEA_REFERENCIA} en las gráficas).")
 
-    sb.subheader("3. Delito")
+    sb.subheader("3. Delito (opcional)")
+    sb.caption("Con «Todos los delitos» se analiza el total. Al elegir un tipo, todas las secciones muestran solo "
+               "ese delito; el subtipo y la modalidad permiten mayor detalle.")
     with sb:
         ids, delito = ui.selector_delito(d)
     return dp.Contexto(nivel, plural, singular, titulo, referencia, unidades, tuple(st.session_state[clave_sel]),

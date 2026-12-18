@@ -30,7 +30,7 @@ def main() -> None:
     paginas = {
         "inicio": st.Page(lambda: inicio.pagina(d, paginas), title="Inicio", icon=":material/home:",
                           url_path="inicio", default=True),
-        "comparar": st.Page(lambda: comparar.pagina(d, contexto["ctx"]), title="Comparar",
+        "comparar": st.Page(lambda: comparar.pagina(d, contexto["ctx"]), title="Comparar lugares",
                             icon=":material/leaderboard:", url_path="comparar"),
         "evolucion": st.Page(lambda: evolucion.pagina(d, contexto["ctx"]), title="Evolución en el tiempo",
                              icon=":material/show_chart:", url_path="evolucion"),
@@ -41,7 +41,7 @@ def main() -> None:
         "guia": st.Page(lambda: guia.pagina(d), title="Guía y metodología", icon=":material/menu_book:",
                         url_path="guia"),
     }
-    navegacion = st.navigation(list(paginas.values()))
+    navegacion = st.navigation(list(paginas.values()), position="top")
     contexto["ctx"] = barra_lateral(d)
     info_datos(d)
     navegacion.run()

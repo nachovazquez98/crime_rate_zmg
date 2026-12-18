@@ -17,15 +17,25 @@ from incidencia import procesamiento as dp  # noqa: E402
 
 alt.data_transformers.disable_max_rows()
 
-PALETA = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17becf",
-          "#bcbd22", "#7f7f7f", "#393b79", "#ad494a", "#637939", "#8c6d31", "#7b4173", "#3182bd",
-          "#e6550d", "#31a354", "#756bb1", "#636363"]
-COLOR_REFERENCIA = "#222222"
+# Sin tonos rosados, reservados para la referencia.
+PALETA = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#17becf", "#bcbd22",
+          "#7f7f7f", "#393b79", "#ad494a", "#637939", "#8c6d31", "#3182bd", "#e6550d", "#31a354",
+          "#756bb1", "#636363"]
+# Rosa mexicano: visible con el tema claro y con el oscuro.
+COLOR_REFERENCIA = "#E4007C"
+LINEA_REFERENCIA = "línea rosa punteada"
 COLOR_SELECCION = "#1f77b4"
 COLOR_RESTO = "#c6dbef"
+# Gris medio para las cifras junto a las barras: legible con fondo claro y oscuro.
+COLOR_ETIQUETAS = "#8a8a8a"
 TEXTO_CAMBIO = "Nueva metodología del SESNSP"
 
 INDICADORES = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos"}
+DESCRIPCION_INDICADORES = ["Delitos por cada 100 mil habitantes; permite comparar lugares de distinto tamaño.",
+                           "Total de delitos registrados; muestra el volumen."]
+DESCRIPCION_NIVELES_DELITO = ["Categorías generales (por ejemplo, Robo).",
+                              "Más detalle (por ejemplo, Robo de vehículo).",
+                              "Máximo detalle (por ejemplo, con o sin violencia)."]
 AYUDA_TASA = ("Delitos por cada 100 mil habitantes: permite comparar lugares de distinto tamaño. "
               "Por ejemplo, 1,500 significa que hubo 15 delitos por cada mil personas.")
 
@@ -44,16 +54,35 @@ def poner(clave: str, valor) -> None:
 
 # ----------------------------------------------------------------------------- textos
 
+def encabezado(titulo: str, descripcion: str) -> None:
+    """Título de la sección y una explicación sencilla de lo que muestra y para qué sirve."""
+    st.title(titulo)
+    st.markdown(descripcion)
+
+
 def subtitulo(d: dp.Datos, ctx: dp.Contexto) -> None:
-    partes = [ctx.titulo, f"Delito: **{ctx.delito}**", f"Referencia: {ctx.referencia.nombre}",
-              f"Datos hasta {dp.mes_texto(d.fechas[-1])}"]
+    """Resumen de los filtros elegidos en la barra lateral."""
+    partes = [f"**Lugares:** {ctx.titulo}", f"**Delito:** {ctx.delito}",
+              f"**Referencia:** {ctx.referencia.nombre}", f"**Datos hasta:** {dp.mes_texto(d.fechas[-1])}"]
     st.caption(" · ".join(partes))
 
 
+def panel_opciones(titulo: str = "Opciones"):
+    """Recuadro que agrupa los controles de la sección; cada control lleva su explicación debajo."""
+    caja = st.container(border=True)
+    caja.markdown(f"**{titulo}**")
+    return caja
+
+
+def explicar(texto: str, contenedor=st) -> None:
+    """Explicación visible de un control, justo debajo de él."""
+    contenedor.caption(texto)
+
+
 def nota_lectura(texto: str) -> None:
-    """Recuadro visible que explica cómo interpretar la página."""
+    """Recuadro visible que explica cómo interpretar los resultados."""
     with st.container(border=True):
-        st.markdown("**Guía de lectura**\n\n" + texto)
+        st.markdown("**Lectura de los resultados**\n\n" + texto)
 
 
 def pedir_estado() -> None:
@@ -100,7 +129,6 @@ def selector_delito(d: dp.Datos) -> tuple[Optional[tuple], str]:
     cat = d.catalogo
     tipo = st.selectbox(
         "Tipo de delito", [None, *sorted(cat["tipo"].unique())], key="delito_tipo",
-        help="Aplica el filtro en todas las secciones. Puede precisarse con el subtipo y la modalidad.",
         format_func=lambda t: "Todos los delitos" if t is None else t + _nota_metodologia(d, cat[cat["tipo"] == t]))
     if tipo is None:
         return None, "Todos los delitos"
@@ -126,10 +154,12 @@ def selector_delito(d: dp.Datos) -> tuple[Optional[tuple], str]:
     return dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
 
 
-def selector_periodo(clave: str, inicial_: str = "Mensual", ayuda: Optional[str] = None, contenedor=st) -> str:
+def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> str:
     inicial(clave, inicial_)
-    return contenedor.radio("Agrupar por", list(dp.PERIODOS), key=clave, horizontal=True,
-                            help=ayuda or "Agrega los delitos por mes, trimestre, semestre o año.")
+    periodo = contenedor.radio("Agrupar por", list(dp.PERIODOS), key=clave, horizontal=True)
+    explicar("Suma los delitos de cada mes, trimestre, semestre o año. La vista mensual muestra más detalle; "
+             "la anual deja ver mejor la tendencia.", contenedor)
+    return periodo
 
 
 # ----------------------------------------------------------------------------- cifras clave
@@ -166,7 +196,7 @@ def _eje_tiempo(indice: pd.DatetimeIndex) -> alt.Axis:
 
 def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestamp] = None,
                    formato: str = ",.0f", referencia: Optional[str] = None, altura: int = 400) -> None:
-    """Líneas por serie; la referencia (p. ej. Nacional) va en negro y punteada."""
+    """Líneas por serie; la referencia (p. ej. Nacional) va en rosa, más gruesa y punteada."""
     if df.shape[1] == 0 or df.empty:
         st.info("No hay series para graficar con los filtros actuales.")
         return
@@ -189,8 +219,9 @@ def grafica_lineas(df: pd.DataFrame, titulo_y: str, cambio: Optional[pd.Timestam
     )
     tooltip = [alt.Tooltip("serie:N", title="Serie"), alt.Tooltip("fecha:T", title="Fecha", format="%m/%Y"),
                alt.Tooltip("valor:Q", title=titulo_y, format=formato)]
-    lineas = base.mark_line(strokeWidth=2.2).encode(
+    lineas = base.mark_line().encode(
         strokeDash=alt.condition(alt.datum.referencia, alt.value([6, 4]), alt.value([1, 0])),
+        strokeWidth=alt.condition(alt.datum.referencia, alt.value(3.2), alt.value(2.2)),
         opacity=alt.condition(resaltar, alt.value(1.0), alt.value(0.12)),
     ).add_params(resaltar)
     puntos = base.mark_point(size=70, opacity=0, filled=True).encode(tooltip=tooltip)  # para el cursor
@@ -229,6 +260,11 @@ def mapa_calor(df: pd.DataFrame, periodo: str, titulo: str, formato: str = ",.0f
                "según el último periodo.")
 
 
+def columna_entera(etiqueta: Optional[str] = None, **kwargs):
+    """Columna numérica sin decimales y con separador de miles según el idioma del navegador."""
+    return st.column_config.NumberColumn(etiqueta, format="localized", step=1, **kwargs)
+
+
 def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
                    referencia: Optional[tuple] = None, formato: str = ",.0f") -> None:
     """Barras horizontales ordenadas; resalta la selección y marca la referencia con una línea."""
@@ -244,24 +280,24 @@ def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
         escala = alt.Scale(domain=["Seleccionados", "Resto"], range=[COLOR_SELECCION, COLOR_RESTO])
     datos["etiqueta"] = datos[columna].map(lambda v: format(v, formato.replace("~", "")) + (" %" if columna == "cambio_pct" else ""))
     orden = datos.sort_values(columna, ascending=False)["nombre"].tolist()
-    eje_y = alt.Y("nombre:N", sort=orden, title=None, axis=alt.Axis(labelLimit=260))
+    eje_y = alt.Y("nombre:N", sort=orden, title=None, axis=alt.Axis(labelLimit=260, labelOverlap=False))
     barras = alt.Chart(datos).mark_bar().encode(
         x=alt.X(f"{columna}:Q", title=titulo), y=eje_y,
         color=alt.Color("grupo:N", scale=escala, legend=alt.Legend(orient="top", title=None)),
         tooltip=[alt.Tooltip("nombre:N", title="Nombre"), alt.Tooltip(f"{columna}:Q", title=titulo, format=formato)],
     )
-    textos = barras.mark_text(align="left", baseline="middle", dx=3, fontSize=11, color="#444").encode(
-        text="etiqueta:N", color=alt.value("#444"))
+    textos = barras.mark_text(align="left", baseline="middle", dx=3, fontSize=11).encode(
+        text="etiqueta:N", color=alt.value(COLOR_ETIQUETAS))
     capas = [barras, textos]
     if referencia is not None and pd.notna(referencia[1]):
         regla = pd.DataFrame({"valor": [referencia[1]],
                               "texto": [f"{referencia[0]}: {format(referencia[1], formato.replace('~', ''))}"]})
-        capas.append(alt.Chart(regla).mark_rule(color=COLOR_REFERENCIA, strokeDash=[6, 4], size=1.5)
+        capas.append(alt.Chart(regla).mark_rule(color=COLOR_REFERENCIA, strokeDash=[6, 4], size=2.5)
                      .encode(x="valor:Q"))
         capas.append(alt.Chart(regla).mark_text(align="left", baseline="top", dx=4, dy=-14, fontSize=11,
                                                 color=COLOR_REFERENCIA, fontWeight="bold")
                      .encode(x="valor:Q", y=alt.value(0), text="texto:N"))
-    st.altair_chart(alt.layer(*capas).properties(height=22 * len(datos) + 40))
+    st.altair_chart(alt.layer(*capas).properties(height=24 * len(datos) + 40))
 
 
 def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = None, n: int = 10) -> None:

@@ -27,11 +27,11 @@ flowchart LR
 | Módulo | Responsabilidad |
 |---|---|
 | `app.py` (raíz) | Configura la página de Streamlit y llama a `incidencia.app.main` |
-| `incidencia/app.py` | Descarga inicial, actualización automática, carga de datos y navegación (`st.navigation`) |
+| `incidencia/app.py` | Descarga inicial, actualización automática, carga de datos y navegación con menú superior (`st.navigation(position="top")`) |
 | `incidencia/barra_lateral.py` | Controles de la barra lateral y botón de actualización |
 | `incidencia/descarga.py` | Descarga, lectura (incluido Deflate64), validación y guardado atómico; línea de comandos (`python -m incidencia`) |
 | `incidencia/procesamiento.py` | Clases `Datos`, `Unidad` y `Contexto`; series, tasas, rankings, composición y tendencias |
-| `incidencia/componentes.py` | Gráficas (Altair y Matplotlib), métricas, selectores, textos de ayuda y tablas descargables |
+| `incidencia/componentes.py` | Gráficas (Altair y Matplotlib), métricas, selectores, encabezados de sección, panel de opciones, explicaciones visibles y tablas descargables |
 | `incidencia/paginas/` | `inicio`, `comparar`, `evolucion`, `delitos`, `alza` y `guia`; cada una expone `pagina(...)` |
 
 ## Datos procesados (`data/`)
@@ -87,5 +87,6 @@ Las páginas se registran con `st.Page(url_path=...)`; para cambiar de sección 
 
 1. Crear `incidencia/paginas/nueva.py` con una función `pagina(d, ctx)`.
 2. Registrarla en el diccionario `paginas` de `incidencia/app.py` con `st.Page(..., url_path="nueva")`.
-3. Incluir al inicio una `componentes.nota_lectura(...)` con la explicación de la sección.
-4. Agregar el `url_path` a `PAGINAS` en `tests/test_app.py`.
+3. Iniciar con `componentes.encabezado(titulo, descripcion)` y `componentes.subtitulo(d, ctx)`; agrupar los controles en `with componentes.panel_opciones():` y explicar cada uno con `componentes.explicar(...)`; después de cada gráfica, agregar `componentes.nota_lectura(...)`.
+4. Agregar una tarjeta en `SECCIONES` de `incidencia/paginas/inicio.py`.
+5. Agregar el `url_path` a `PAGINAS` en `tests/test_app.py`.

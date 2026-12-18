@@ -18,15 +18,17 @@ El proyecto comenzó como un análisis de la Zona Metropolitana de Guadalajara (
 - **Filtro de delitos.** Tipo, subtipo y modalidad, aplicado en todas las secciones.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
-- **Guía de lectura visible** en cada sección y tablas descargables en formato CSV.
+- **Explicaciones visibles.** Cada sección indica al inicio lo que muestra y para qué sirve; cada opción tiene debajo una descripción breve, y cada gráfica, un recuadro de lectura de los resultados. Las tablas se descargan en formato CSV.
 - **Actualización automática.** El SESNSP publica cifras nuevas cada mes; la aplicación verifica, como máximo cada 6 horas y mientras recibe visitas, si hay datos nuevos y los descarga sin intervención (detalle en la [metodología](docs/metodologia.md#2-fuentes)).
 
 ## Secciones de la aplicación
 
+Los filtros de la barra lateral izquierda (nivel de análisis, lugares y delito) se aplican a todas las secciones; el menú superior cambia de sección.
+
 | Sección | Contenido |
 |---|---|
 | Inicio | Presentación de la herramienta, panorama nacional e instrucciones de uso |
-| Comparar | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual |
+| Comparar lugares | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual |
 | Evolución en el tiempo | Series mensuales, trimestrales, semestrales o anuales; tendencia y estacionalidad; aportación de cada lugar al total |
 | Tipos de delito | Composición de los delitos de un lugar y variación de cada categoría respecto al año anterior |
 | Delitos al alza | Delitos con mayor aumento en los meses recientes frente al periodo inmediato anterior |

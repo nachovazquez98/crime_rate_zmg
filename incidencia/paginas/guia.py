@@ -173,7 +173,7 @@ def pagina(d: dp.Datos) -> None:
         f"[manual]({URL_MANUAL_RNID})). La aplicación une la serie anterior y la nueva, y señala el cambio con una "
         "línea punteada. Los totales son comparables, aunque algunos delitos cambiaron de denominación o de "
         "posición en la clasificación (por ejemplo, *Violación simple* y *Violación equiparada* eran tipos de "
-        "delito separados y ahora son subtipos de *Violación*). El selector de delitos indica cuáles existen "
+        "delito separados y ahora son subtipos de *Violación*). El selector de delitos señala los que existen "
         "solo en una de las dos series.\n"
         "- **Delitos sin municipio especificado.** El SESNSP registra algunos delitos como *No especificado* u "
         f"*Otros municipios*. Estos registros no se muestran ni se suman: representan el "

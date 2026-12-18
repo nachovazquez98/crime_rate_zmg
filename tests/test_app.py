@@ -73,6 +73,9 @@ def test_lo_elegido_se_conserva_al_cambiar_de_pagina(app):
 def test_zonas_metropolitanas(app):
     app.sidebar.radio(key="nivel").set_value("Zonas metropolitanas").run()
     recorrer(app, "Metrópolis")
+    app.sidebar.radio(key="metro_tipo").set_value("Metrópoli municipal").run()
+    sin_errores(app, "metrópolis municipales")
+    app.sidebar.radio(key="metro_tipo").set_value("Todas").run()
     app.sidebar.selectbox(key="metro_estado").set_value(14).run()
     opciones = app.sidebar.multiselect(key="sel_metro_Todas_14").options
     assert "Guadalajara" in opciones and "Guadalajara (AMG, 10 municipios)" in opciones
@@ -97,7 +100,7 @@ def test_municipios_de_una_zona_metropolitana(app):
     assert len(app.sidebar.multiselect(key="sel_munmet_Guadalajara").options) == 7
     recorrer(app, "ZM Guadalajara")
     ir(app, "evolucion")
-    assert any("Referencia: Total Guadalajara" in c.value for c in app.caption)
+    assert any("Referencia:** Total Guadalajara" in c.value for c in app.caption)
 
 
 def test_municipio_sin_poblacion(app):

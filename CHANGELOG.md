@@ -2,6 +2,20 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.1.0] - 2026-12-18
+
+### Cambiado
+
+- Menú de secciones en la parte superior; la barra lateral queda solo para los filtros, numerados en tres pasos.
+- Cada sección inicia con una explicación sencilla de lo que muestra y para qué sirve, seguida de un resumen de los filtros activos.
+- Las opciones de cada sección se agrupan en un recuadro **Opciones** y cada una tiene debajo una descripción visible; las listas de opciones (nivel, tipo de metrópoli, indicador, tipo de gráfica, nivel de detalle) muestran la descripción de cada alternativa.
+- Recuadro **Lectura de los resultados** después de cada gráfica y explicación de las columnas de cada tabla.
+- La página de inicio presenta las secciones en tarjetas con enlace, el uso en tres pasos y un ejemplo.
+- *Comparar* se llama ahora *Comparar lugares*.
+- Cifras con separador de miles en las tablas y todos los nombres visibles en las gráficas de barras.
+- Las gráficas de municipios sin población (sin tasa) muestran el número de delitos.
+- La línea de referencia (total nacional, estatal o metropolitano) pasa de negro a rosa y es más gruesa, para que se vea con el tema claro y con el oscuro; las cifras junto a las barras usan un gris legible en ambos.
+
 ## [2.0.0] - 2026-12-17
 
 ### Agregado

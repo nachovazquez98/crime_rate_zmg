@@ -74,7 +74,7 @@ En los rankings se usa un periodo de 12 meses, por lo que la tasa es anual. En *
 
 **Agregación por periodo.** Las series mensuales se agregan por trimestre, semestre o año sumando los delitos y promediando la población. El último periodo se omite si no tiene todos sus meses publicados.
 
-**Periodos de comparación (Comparar y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
+**Periodos de comparación (Comparar lugares y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
 
 ```
 cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / delitos del mismo periodo un año antes × 100
@@ -90,7 +90,7 @@ cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / d
 - **Cambio de metodología (RNID).** Desde enero de 2026 el SESNSP publica con la metodología del Registro Nacional de Incidencia Delictiva ([nota metodológica](https://www.gob.mx/cms/uploads/attachment/file/1059821/Nota_metodol_gica_comparaci_n_hist_rica_RNID.pdf), [manual](https://www.gob.mx/cms/uploads/attachment/file/1058582/Manual_metodol_gico_RNID_V1.0_VF__2_.pdf)). La aplicación une la serie histórica y la nueva y señala el cambio con una línea punteada. Algunos delitos cambiaron de posición en la clasificación; por ejemplo, *Violación simple* y *Violación equiparada* eran tipos de delito y ahora son subtipos de *Violación*. El selector de delitos indica las categorías que existen solo antes o solo después del cambio. Si dos archivos contienen el mismo año, se conserva el del archivo más reciente.
 - **Registros sin municipio especificado.** Las claves *No especificado* y *Otros municipios* (terminación 990-999) se excluyen. Representan alrededor del 0.4 % del total nacional, con mayor peso en algunos estados (por ejemplo, Oaxaca). Por ello, los totales estatales pueden ser ligeramente menores que los oficiales; la aplicación muestra el porcentaje excluido.
 - **Población.** Las proyecciones de CONAPO están conciliadas con los censos y pueden diferir ligeramente del Censo de Población y Vivienda 2020.
-- **Lugares con poca población.** Pocos delitos pueden producir tasas muy altas. La sección *Comparar* incluye un filtro de población mínima.
+- **Lugares con poca población.** Pocos delitos pueden producir tasas muy altas. La sección *Comparar lugares* incluye un filtro de población mínima.
 
 ## 7. Referencias
 

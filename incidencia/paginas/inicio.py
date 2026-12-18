@@ -5,52 +5,52 @@ from incidencia import componentes as ui
 from incidencia import procesamiento as dp
 
 SECCIONES = [
-    ("comparar", "Comparar",
-     "Clasifica todos los estados, zonas metropolitanas o municipios por tasa, número de delitos o cambio "
-     "porcentual, y los contrasta con una referencia: el total nacional, el estatal o el metropolitano."),
+    ("comparar", "Comparar lugares",
+     "Ordena todos los estados, metrópolis o municipios de mayor a menor. Sirve para identificar los lugares con "
+     "más y menos delitos y compararlos con el total nacional, estatal o metropolitano."),
     ("evolucion", "Evolución en el tiempo",
-     "Presenta series mensuales, trimestrales, semestrales o anuales desde 2015 en gráficas de líneas o mapas "
-     "de calor. Incluye la descomposición en tendencia y estacionalidad, y la aportación de cada lugar al total."),
+     "Muestra la trayectoria de los delitos desde 2015. Sirve para saber si aumentan o disminuyen y para comparar "
+     "la tendencia de varios lugares."),
     ("delitos", "Tipos de delito",
-     "Muestra la composición de los delitos registrados en un lugar y la variación de cada categoría respecto "
-     "al año anterior."),
+     "Muestra los delitos que más se registran en un lugar. Sirve para conocer la composición de la delincuencia "
+     "y la variación de cada delito frente al año anterior."),
     ("alza", "Delitos al alza",
-     "Identifica los delitos con mayor aumento en los meses recientes frente al periodo inmediato anterior."),
+     "Lista los delitos que más aumentaron en los meses recientes. Sirve como alerta temprana."),
     ("guia", "Guía y metodología",
-     "Describe las fuentes, las definiciones, las decisiones metodológicas y las limitaciones de los datos."),
+     "Explica el origen de los datos, los conceptos utilizados y las limitaciones de las cifras."),
 ]
 
 
 def pagina(d: dp.Datos, paginas: dict) -> None:
-    st.title("Incidencia delictiva en México")
-    st.markdown(
-        "Herramienta de consulta y comparación de la **incidencia delictiva del fuero común**: los delitos "
-        "registrados en carpetas de investigación por las fiscalías de los estados y publicados por el "
-        "Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública (SESNSP). Cubre las "
-        f"{d.municipios['cve_ent'].nunique()} entidades federativas, las zonas metropolitanas oficiales y los "
-        f"{len(d.municipios):,} municipios del país, de {dp.mes_texto(d.fechas[0])} a "
-        f"{dp.mes_texto(d.fechas[-1])}. Las cifras se presentan en números absolutos y como tasas por cada 100 "
-        "mil habitantes, calculadas con la población del Consejo Nacional de Población (CONAPO). Los datos se "
-        "descargan de las fuentes oficiales y se actualizan automáticamente: el SESNSP publica cifras nuevas cada mes "
-        f"y la aplicación verifica cada {dp.HORAS_ENTRE_REVISIONES} horas si están disponibles.")
+    ui.encabezado(
+        "Incidencia delictiva en México",
+        "Esta herramienta permite **consultar y comparar los delitos registrados** en los estados, las zonas "
+        "metropolitanas y los municipios de México, mes a mes, desde "
+        f"{dp.mes_texto(d.fechas[0])} hasta {dp.mes_texto(d.fechas[-1])}.\n\n"
+        "Las cifras provienen del Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública (SESNSP) y "
+        "corresponden a los delitos del fuero común denunciados ante las fiscalías de los estados. Para comparar "
+        "lugares de distinto tamaño se calculan tasas por cada 100 mil habitantes con la población del Consejo "
+        "Nacional de Población (CONAPO). Los datos se actualizan automáticamente: el SESNSP publica cifras nuevas "
+        f"cada mes y la aplicación verifica cada {dp.HORAS_ENTRE_REVISIONES} horas si están disponibles.")
 
     st.header("Panorama nacional")
     ui.metricas(d, dp.unidad_nacional(d))
     st.caption(f"Últimos 12 meses: {dp.texto_ventana(d, dp.ULTIMOS_12)}. Todos los delitos del fuero común.")
 
-    st.header("Funcionamiento")
+    st.header("Uso de la herramienta en tres pasos")
     st.markdown(
-        "La barra lateral, a la izquierda, contiene los tres controles que definen el análisis. Las secciones "
-        "del menú utilizan esos controles.\n\n"
-        "1. **Nivel de análisis.** Estados, zonas metropolitanas o municipios. Los municipios se agrupan por "
-        "estado o por zona metropolitana; en el segundo caso, el total de la zona sirve como referencia para "
-        "comparar a sus municipios.\n"
-        "2. **Selección.** Lugares que aparecen en las gráficas. Los botones **Todos**, **Top 10** (los diez con "
-        "más población) y **Ninguno** facilitan la selección.\n"
-        "3. **Delito.** Filtro opcional por tipo, subtipo y modalidad de delito; se aplica en todas las "
-        "secciones.\n\n"
-        "Cada sección incluye una guía de lectura, gráficas interactivas y tablas descargables en formato CSV. "
-        "En las gráficas, la **línea negra punteada** representa la referencia de comparación.")
+        "Los filtros de la **barra lateral izquierda** definen el análisis; el **menú superior** cambia de "
+        "sección. Los filtros se conservan al cambiar de sección.\n\n"
+        "1. **Nivel de análisis:** elegir si se comparan estados, zonas metropolitanas o municipios.\n"
+        "2. **Lugares para las gráficas:** elegir los lugares que aparecerán en las gráficas. Los botones "
+        "**Todos**, **Top 10** y **Ninguno** agilizan la elección.\n"
+        "3. **Delito (opcional):** dejar «Todos los delitos» o elegir un delito en particular.\n\n"
+        "Después, abrir una sección del menú superior. Cada sección explica al inicio lo que muestra y cada "
+        "opción indica debajo lo que hace.")
+    st.info("**Ejemplo.** Para comparar los municipios de la zona metropolitana de Monterrey en homicidio doloso: "
+            "en el paso 1 elegir **Municipios** › **Por zona metropolitana** › **Monterrey**; en el paso 3 elegir "
+            "**Homicidio** › **Homicidio doloso**; después abrir **Comparar lugares** en el menú superior.",
+            icon=":material/lightbulb:")
 
     st.header("Secciones")
     columnas = st.columns(2)
@@ -62,13 +62,16 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
 
     st.header("Conceptos básicos")
     st.markdown(
-        "- **Delitos registrados:** presuntos delitos denunciados ante el Ministerio Público que dieron origen a "
-        "una carpeta de investigación.\n"
-        "- **Tasa por 100 mil habitantes:** delitos divididos entre la población y multiplicados por 100,000. "
-        "Permite comparar lugares de distinto tamaño.\n"
-        "- **Cambio porcentual:** variación de un periodo respecto al mismo periodo del año anterior.\n"
-        "- **Zona metropolitana:** conjunto de municipios con alta integración física y funcional, según la "
-        "delimitación oficial *Metrópolis de México 2020* (SEDATU, CONAPO e INEGI).")
+        "- **Delitos registrados:** delitos denunciados ante el Ministerio Público que dieron origen a una carpeta "
+        "de investigación.\n"
+        "- **Tasa por 100 mil habitantes:** número de delitos por cada 100 mil personas. Por ejemplo, una tasa de "
+        "1,500 equivale a 15 delitos por cada mil habitantes. Permite comparar lugares de distinto tamaño.\n"
+        "- **Cambio porcentual:** aumento (positivo) o disminución (negativo) respecto al mismo periodo del año "
+        "anterior.\n"
+        "- **Referencia:** el total con el que se compara cada lugar (nacional, estatal o metropolitano). En las "
+        f"gráficas aparece como una {ui.LINEA_REFERENCIA}.\n"
+        "- **Zona metropolitana:** conjunto de municipios que forman una misma ciudad, según la delimitación "
+        "oficial *Metrópolis de México 2020* (SEDATU, CONAPO e INEGI).")
 
     st.info("**Alcance de los datos.** Las cifras corresponden a delitos denunciados que derivaron en una carpeta "
             "de investigación. De acuerdo con la ENVIPE 2026 del INEGI, el 93.4 % de los delitos ocurridos en "

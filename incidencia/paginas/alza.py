@@ -17,38 +17,40 @@ def _ventana_inicial(d: dp.Datos) -> str:
 
 
 def pagina(d: dp.Datos, ctx) -> None:
-    st.title("Delitos al alza")
+    ui.encabezado(
+        "Delitos al alza",
+        "Esta sección identifica **los delitos que más aumentaron recientemente** en cada lugar. Compara los meses "
+        "más recientes con el mismo número de meses inmediatamente anteriores (por ejemplo, los últimos 3 meses "
+        "contra los 3 previos) y ordena los resultados del mayor al menor aumento. Sirve como alerta temprana.")
     if ctx is None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
-    ui.nota_lectura(
-        "- Para cada lugar y delito se comparan los **meses más recientes** con el **mismo número de meses "
-        "inmediatamente anteriores**. Los mayores aumentos aparecen primero.\n"
-        "- **Mínimo de delitos** evita porcentajes engañosos: pasar de 1 a 3 casos equivale a +200 %, pero con "
-        "muy pocos casos.\n"
-        "- Si los periodos incluyen enero de 2026, pueden aparecer variaciones derivadas del cambio de "
-        "metodología del SESNSP; por ello, la ventana inicial es la más larga que no incluye ese cambio.\n"
-        "- El interruptor **Mostrar gráficas** presenta la evolución mensual de los primeros renglones.")
 
-    c1, c2 = st.columns(2)
-    ui.inicial("p_alza_ventana", _ventana_inicial(d))
-    ventana = c1.radio("Periodo de comparación", list(VENTANAS), key="p_alza_ventana", horizontal=True,
-                       help="Meses recientes que se comparan con el mismo número de meses previos.")
-    ui.inicial("p_alza_nivel", "Subtipo de delito")
-    nivel = dp.NIVELES_DELITO[c2.radio("Nivel del delito", list(dp.NIVELES_DELITO), key="p_alza_nivel",
-                                       horizontal=True)]
-    c3, c4, c5 = st.columns([1.6, 1.2, 1.2])
     alcances = ["Selección", f"Todos los {ctx.plural}"]
     ui.inicial("p_alza_alcance", alcances[0])
     if st.session_state["p_alza_alcance"] not in alcances:
         st.session_state["p_alza_alcance"] = alcances[0]
-    alcance = c3.radio("Lugares", alcances, key="p_alza_alcance", horizontal=True)
-    ui.inicial("p_alza_minimo", 20)
-    minimo = c4.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo",
-                             help="En alguno de los dos periodos.")
-    ui.inicial("p_alza_referencia", True)
-    con_referencia = c5.checkbox(f"Incluir {ctx.referencia.nombre}", key="p_alza_referencia")
+    with ui.panel_opciones():
+        c1, c2, c3 = st.columns([1.5, 1.5, 1.5])
+        ui.inicial("p_alza_ventana", _ventana_inicial(d))
+        ventana = c1.radio("Periodo de comparación", list(VENTANAS), key="p_alza_ventana", horizontal=True)
+        ui.explicar("Meses recientes que se comparan con el mismo número de meses previos. Inicialmente se elige "
+                    "el periodo más largo que no mezcla las dos metodologías del SESNSP.", c1)
+        ui.inicial("p_alza_nivel", "Subtipo de delito")
+        nivel = dp.NIVELES_DELITO[c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_alza_nivel",
+                                           captions=ui.DESCRIPCION_NIVELES_DELITO)]
+        alcance = c3.radio("Lugares", alcances, key="p_alza_alcance",
+                           captions=["Solo los elegidos en la barra lateral.",
+                                     f"Los {len(ctx.unidades)} {ctx.plural} del nivel elegido."])
+        c4, c5 = st.columns([1.5, 3])
+        ui.inicial("p_alza_minimo", 20)
+        minimo = c4.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo")
+        ui.explicar("Solo se muestran los casos con al menos esta cantidad de delitos en alguno de los dos periodos. "
+                    "Con pocos delitos los porcentajes engañan (pasar de 1 a 3 casos es +200 %).", c4)
+        ui.inicial("p_alza_referencia", True)
+        con_referencia = c5.checkbox(f"Incluir {ctx.referencia.nombre}", key="p_alza_referencia")
+        ui.explicar("Agrega la referencia a la tabla para comparar sus aumentos con los de cada lugar.", c5)
 
     meses = VENTANAS[ventana]
     unidades = list(ctx.seleccionadas) if alcance == alcances[0] else list(ctx.unidades)
@@ -74,14 +76,18 @@ def pagina(d: dp.Datos, ctx) -> None:
     if tabla.empty:
         st.info("Ningún delito cumple el mínimo con los filtros actuales. Reduzca el mínimo de delitos.")
         return
+    tasa = "Tasa del periodo reciente por 100 mil hab."
     vista = tabla.rename(columns={"zona": "Lugar", "delito": "Delito", "previo": "Periodo anterior",
-                                  "actual": "Periodo reciente",
-                                  "cambio_pct": "Cambio %", "tasa_actual": "Tasa del periodo reciente por 100 mil hab."})
+                                  "actual": "Periodo reciente", "cambio_pct": "Cambio %", "tasa_actual": tasa})
+    st.subheader("Delitos ordenados del mayor al menor aumento")
+    ui.explicar("**Periodo anterior** y **Periodo reciente:** delitos registrados en cada periodo · **Cambio %:** "
+                "aumento respecto al periodo anterior · **Tasa:** delitos del periodo reciente por cada 100 mil "
+                "habitantes. Al hacer clic en el encabezado de una columna, la tabla se ordena por esa columna.")
     st.dataframe(vista, hide_index=True, column_config={
-        "Periodo anterior": st.column_config.NumberColumn(format="%.0f"),
-        "Periodo reciente": st.column_config.NumberColumn(format="%.0f"),
+        "Periodo anterior": ui.columna_entera(),
+        "Periodo reciente": ui.columna_entera(),
         "Cambio %": st.column_config.NumberColumn(format="%+.0f"),
-        "Tasa del periodo reciente por 100 mil hab.": st.column_config.NumberColumn(format="%.2f", help=ui.AYUDA_TASA),
+        tasa: st.column_config.NumberColumn(format="%.2f"),
     })
     if sin_base:
         st.caption(f"Se omiten {sin_base} combinaciones sin delitos en el periodo anterior, porque su cambio "
@@ -89,8 +95,9 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.boton_csv(vista, "delitos_al_alza", indice=False)
 
     ui.inicial("p_alza_graficas", False)
-    if st.toggle("Mostrar gráficas", key="p_alza_graficas",
-                 help="Evolución mensual de los últimos tres años para los primeros renglones de la tabla."):
+    mostrar = st.toggle("Mostrar gráficas", key="p_alza_graficas")
+    ui.explicar("Muestra la evolución mensual de los últimos tres años de los primeros renglones de la tabla.")
+    if mostrar:
         maximo = min(20, len(tabla))
         n = 1
         if maximo > 1:

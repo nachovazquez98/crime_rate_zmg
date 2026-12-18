@@ -35,7 +35,7 @@ Las pruebas usan datos sintéticos y no requieren internet. GitHub Actions las e
 ## Convenciones
 
 - **Idioma.** Código, comentarios, interfaz y documentación en español.
-- **Interfaz.** Lenguaje formal e impersonal (por ejemplo, «Seleccione un estado»). Las explicaciones deben estar visibles en la página, sin secciones desplegables. Cada sección inicia con una guía de lectura (`componentes.nota_lectura`).
+- **Interfaz.** Lenguaje formal e impersonal (por ejemplo, «Seleccione un estado»). Las explicaciones deben estar visibles en la página, sin secciones desplegables. Cada sección inicia con `componentes.encabezado` (lo que muestra y para qué sirve), agrupa sus controles en `componentes.panel_opciones` y coloca debajo de cada control una explicación breve con `componentes.explicar`. Las gráficas se acompañan de `componentes.nota_lectura`.
 - **Estilo.** Líneas de hasta 120 caracteres; `ruff` con las reglas configuradas en `pyproject.toml`.
 - **Compatibilidad.** Streamlit 1.50 o posterior y pandas 2.2 o posterior. Las restricciones conocidas se listan en [docs/arquitectura.md](docs/arquitectura.md#compatibilidad).
 - **Dependencias.** Se declaran en `requirements.txt`; `pyproject.toml` las lee de ese archivo.
