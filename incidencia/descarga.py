@@ -21,6 +21,9 @@ entorno INCIDENCIA_DATOS):
     poblacion.parquet         cve_mun, anio, poblacion
     metadata.json             archivos usados, último mes con datos, fecha de descarga, etc.
 
+Si la carpeta no tiene datos, primero se obtiene la copia de respaldo (URL_RESPALDO) y después se
+consulta al SESNSP; solo se descarga y procesa lo que sea más reciente que esa copia.
+
 Uso desde la terminal (en la raíz del proyecto):
 
     python -m incidencia              descarga solo si el SESNSP publicó algo nuevo
@@ -48,6 +51,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
 from io import BufferedReader, BytesIO, RawIOBase, TextIOWrapper
+from itertools import chain
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
@@ -64,6 +68,14 @@ ARCHIVO_MUNICIPIOS = DIR_DATOS / "municipios.parquet"
 ARCHIVO_POBLACION = DIR_DATOS / "poblacion.parquet"
 ARCHIVO_META = DIR_DATOS / "metadata.json"
 VERSION_ESQUEMA = 1
+
+# Copia de los datos ya procesados que publica cada día el flujo .github/workflows/datos.yml en el release
+# «datos» del repositorio. Una instalación sin datos (por ejemplo, la aplicación recién reiniciada en
+# Streamlit Community Cloud) parte de esa copia y después consulta al SESNSP; así sigue funcionando aunque
+# el SESNSP cambie sus enlaces. La variable de entorno INCIDENCIA_RESPALDO cambia la dirección; vacía,
+# desactiva la copia.
+URL_RESPALDO = os.environ.get("INCIDENCIA_RESPALDO",
+                              "https://github.com/nachovazquez98/crime_rate_zmg/releases/download/datos")
 
 URL_SESNSP = "https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva"
 URL_CONAPO = "https://conapo.segob.gob.mx/work/models/CONAPO/pry23/DBMun/00_Republica_mexicana.zip"
@@ -196,25 +208,44 @@ def buscar_archivos_sesnsp(sesion: requests.Session) -> list[ArchivoSesnsp]:
     return sorted(archivos.values(), key=lambda a: (a.anio_inicio, a.anio_fin))
 
 
-def _url_descarga(url: str) -> str:
-    """Convierte un enlace para compartir (SharePoint/OneDrive o Google Drive) en uno de descarga directa."""
+def _urls_descarga(url: str) -> list[str]:
+    """Enlaces de descarga directa para un enlace para compartir, en orden de preferencia.
+
+    El SESNSP no publica siempre el mismo tipo de enlace de SharePoint/OneDrive: enlaces para compartir
+    (``/:u:/g/personal/<usuario>/<token>?e=…``) o enlaces copiados del explorador de OneDrive
+    (``…/_layouts/15/onedrive.aspx?id=…&share=<token>``). Para cada uno hay dos formas de descarga como
+    invitado; si una devuelve una página web, ``descargar`` prueba la siguiente.
+    """
     partes = urlsplit(url)
     if "sharepoint.com" in partes.netloc or "1drv.ms" in partes.netloc:
-        # Enlace copiado del explorador de OneDrive (…/_layouts/15/onedrive.aspx?id=…&share=<token>):
-        # el token de invitado se descarga con download.aspx del mismo sitio.
-        token = dict(parse_qsl(partes.query)).get("share")
-        sitio = re.match(r"(?:/:\w+:/\w)?(/(?:personal|sites|teams)/[^/]+)", partes.path)
-        if token and sitio:
-            return urlunsplit((partes.scheme, partes.netloc, f"{sitio.group(1)}/_layouts/15/download.aspx",
-                               urlencode({"share": token}), ""))
         consulta = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "download"]
-        consulta.append(("download", "1"))
-        return urlunsplit(partes._replace(query=urlencode(consulta)))
+        con_download = urlunsplit(partes._replace(query=urlencode([*consulta, ("download", "1")])))
+        # /:u:/g/personal/<usuario>/<token>  o  [/:u:/r]/personal/<usuario>/_layouts/15/onedrive.aspx
+        ruta = re.match(r"(/:\w+:/\w)?/((?:personal|sites|teams)/[^/]+)(/.*)?$", partes.path)
+        token = dict(consulta).get("share")
+        if token is None and ruta and ruta.group(1) and (ruta.group(3) or "").count("/") == 1:
+            token = ruta.group(3)[1:]
+        if not (ruta and token):
+            return [con_download]
+        sitio = "/" + ruta.group(2)
+        invitado = urlunsplit((partes.scheme, partes.netloc, f"{sitio}/_layouts/15/download.aspx",
+                               urlencode({"share": token}), ""))
+        if "share" in dict(consulta):  # enlace del explorador de OneDrive
+            return [invitado, urlunsplit((partes.scheme, partes.netloc, f"/:u:/g{sitio}/{token}", "download=1", ""))]
+        return [con_download, invitado]
     if "drive.google.com" in partes.netloc:
         coincidencia = re.search(r"/d/([\w-]+)", partes.path) or re.search(r"[?&]id=([\w-]+)", url)
         if coincidencia:
-            return f"https://drive.usercontent.google.com/download?id={coincidencia.group(1)}&export=download&confirm=t"
-    return url
+            return [f"https://drive.usercontent.google.com/download?id={coincidencia.group(1)}"
+                    "&export=download&confirm=t"]
+    return [url]
+
+
+def _es_pagina_web(respuesta: requests.Response, inicio: bytes = b"") -> bool:
+    """True si el servidor devolvió una página (inicio de sesión, vista previa) en lugar del archivo."""
+    if "text/html" in respuesta.headers.get("Content-Type", ""):
+        return True
+    return inicio.lstrip()[:1] == b"<"  # un zip empieza con «PK» y un csv con texto; «<» es HTML o XML
 
 
 def _nombre_de_respuesta(respuesta: requests.Response) -> str:
@@ -230,16 +261,17 @@ def _nombre_de_respuesta(respuesta: requests.Response) -> str:
 
 def nombre_remoto(sesion: requests.Session, url: str) -> str:
     """Nombre del archivo detrás de un enlace, sin descargarlo (sirve para saber si hay versión nueva)."""
-    try:
-        with sesion.get(_url_descarga(url), allow_redirects=False, stream=True, timeout=60) as r:
-            if r.is_redirect and r.headers.get("Location"):
-                nombre = unquote(urlsplit(r.headers["Location"]).path.rsplit("/", 1)[-1])
-                if "." in nombre:
-                    return nombre
-            elif r.ok and "Content-Disposition" in r.headers:
-                return _nombre_de_respuesta(r)
-    except requests.RequestException:
-        pass
+    for candidata in _urls_descarga(url):
+        try:
+            with sesion.get(candidata, allow_redirects=False, stream=True, timeout=60) as r:
+                if r.is_redirect and r.headers.get("Location"):
+                    nombre = unquote(urlsplit(r.headers["Location"]).path.rsplit("/", 1)[-1])
+                    if "." in nombre:
+                        return nombre
+                elif r.ok and "Content-Disposition" in r.headers:
+                    return _nombre_de_respuesta(r)
+        except requests.RequestException:
+            pass
     return ""
 
 
@@ -263,27 +295,46 @@ def revisar_actualizacion(sesion: Optional[requests.Session] = None) -> tuple[bo
 
 def descargar(sesion: requests.Session, url: str, carpeta: Path, etiqueta: str,
               progreso: Progreso = _sin_progreso) -> Path:
-    """Descarga un archivo grande por partes, mostrando el avance. Regresa la ruta local."""
-    with sesion.get(_url_descarga(url), stream=True, timeout=(30, 600)) as r:
-        r.raise_for_status()
-        if "text/html" in r.headers.get("Content-Type", ""):
-            raise ErrorDatos(
-                f"El enlace de {etiqueta} devolvió una página web en lugar del archivo ({url}). "
-                "Es posible que el servidor solicite iniciar sesión; el archivo puede descargarse "
-                "manualmente y procesarse con  python -m incidencia --local <archivo>."
-            )
-        nombre = re.sub(r"[^\w.\-]", "_", Path(_nombre_de_respuesta(r) or "descarga.zip").name)
-        destino = carpeta / nombre
-        total = int(r.headers.get("Content-Length") or 0)
-        hecho = 0
-        with open(destino, "wb") as salida:
-            for bloque in r.iter_content(chunk_size=1 << 20):
-                salida.write(bloque)
-                hecho += len(bloque)
-                texto = f"Descargando {etiqueta}: {hecho / 1e6:,.0f} MB"
-                if total:
-                    texto += f" de {total / 1e6:,.0f} MB"
-                progreso(texto, hecho / total if total else None)
+    """Descarga un archivo grande por partes, mostrando el avance. Regresa la ruta local.
+
+    Prueba cada forma de descarga directa del enlace (``_urls_descarga``) hasta obtener el archivo; una
+    respuesta que es una página web (inicio de sesión, vista previa) se descarta.
+    """
+    fallas = []
+    for candidata in _urls_descarga(url):
+        try:
+            with sesion.get(candidata, stream=True, timeout=(30, 600)) as r:
+                r.raise_for_status()
+                bloques = r.iter_content(chunk_size=1 << 20)
+                primero = next(bloques, b"")
+                if _es_pagina_web(r, primero) or not primero:
+                    fallas.append(f"{candidata}: página web en lugar del archivo")
+                    continue
+                return _guardar_descarga(r, primero, bloques, carpeta, etiqueta, progreso)
+        except requests.HTTPError as error:
+            fallas.append(f"{candidata}: {error}")
+    raise ErrorDatos(
+        f"No fue posible descargar el archivo de {etiqueta} ({url}); el servidor devolvió una página web "
+        f"o un error en lugar del archivo. Formas de descarga probadas: {'; '.join(fallas)}. Es posible que "
+        "el servidor solicite iniciar sesión o que haya cambiado el formato de sus enlaces; el archivo puede "
+        "descargarse manualmente y procesarse con  python -m incidencia --local <archivo>."
+    )
+
+
+def _guardar_descarga(r: requests.Response, primero: bytes, bloques: Iterator[bytes], carpeta: Path,
+                      etiqueta: str, progreso: Progreso) -> Path:
+    nombre = re.sub(r"[^\w.\-]", "_", Path(_nombre_de_respuesta(r) or "descarga.zip").name)
+    destino = carpeta / nombre
+    total = int(r.headers.get("Content-Length") or 0)
+    hecho = 0
+    with open(destino, "wb") as salida:
+        for bloque in chain([primero], bloques):
+            salida.write(bloque)
+            hecho += len(bloque)
+            texto = f"Descargando {etiqueta}: {hecho / 1e6:,.0f} MB"
+            if total:
+                texto += f" de {total / 1e6:,.0f} MB"
+            progreso(texto, hecho / total if total else None)
     return destino
 
 
@@ -539,6 +590,55 @@ def marca_datos() -> str:
     return leer_metadata().get("descargado", "")
 
 
+def restaurar_respaldo(sesion: requests.Session, progreso: Progreso = _sin_progreso,
+                       url_base: str = URL_RESPALDO) -> bool:
+    """Copia los datos procesados de la copia de respaldo. Regresa True si quedaron completos.
+
+    Cualquier falla (sin copia publicada, archivo incompleto, sin internet) deja la carpeta como estaba.
+    """
+    if not url_base:
+        return False
+    progreso("Obteniendo la copia de los datos procesados…", None)
+    DIR_DATOS.mkdir(parents=True, exist_ok=True)
+    tablas = (ARCHIVO_DELITOS, ARCHIVO_CATALOGO, ARCHIVO_MUNICIPIOS, ARCHIVO_POBLACION)
+    try:
+        with tempfile.TemporaryDirectory(prefix="respaldo_", dir=DIR_DATOS) as tmp:
+            locales = {}
+            for destino in (*tablas, ARCHIVO_META):
+                r = sesion.get(f"{url_base.rstrip('/')}/{destino.name}", timeout=(30, 300))
+                r.raise_for_status()
+                locales[destino] = Path(tmp) / destino.name
+                locales[destino].write_bytes(r.content)
+            meta = json.loads(locales[ARCHIVO_META].read_text(encoding="utf-8"))
+            delitos = pd.read_parquet(locales[ARCHIVO_DELITOS], columns=["id_delito"])
+            catalogo = pd.read_parquet(locales[ARCHIVO_CATALOGO], columns=["id_delito"])
+            pd.read_parquet(locales[ARCHIVO_MUNICIPIOS])
+            pd.read_parquet(locales[ARCHIVO_POBLACION])
+            if (meta.get("version_esquema") != VERSION_ESQUEMA or meta.get("filas") != len(delitos)
+                    or not delitos["id_delito"].isin(catalogo["id_delito"]).all()):
+                return False  # copia de otra versión o publicada a medias
+            for destino in (*tablas, ARCHIVO_META):  # metadata.json al final: marca los datos como completos
+                os.replace(locales[destino], destino)
+    except Exception:  # noqa: BLE001 - sin copia utilizable: se continúa con la descarga del SESNSP
+        return False
+    progreso(f"Copia de los datos obtenida (datos hasta {meta['ultimo_mes'][:7]}).", None)
+    return True
+
+
+def _validar_cobertura(previa: dict, primer_mes: str, ultimo_mes: str) -> None:
+    """Impide reemplazar los datos por otros que cubren menos meses (por ejemplo, si el SESNSP retira o
+    renombra uno de sus archivos y solo se encuentra el otro)."""
+    if not previa:
+        return
+    if primer_mes > previa["primer_mes"] or ultimo_mes < previa["ultimo_mes"]:
+        raise ErrorDatos(
+            f"Los archivos encontrados en la página del SESNSP cubren de {primer_mes[:7]} a {ultimo_mes[:7]}, "
+            f"un periodo menor que el de los datos actuales ({previa['primer_mes'][:7]} a "
+            f"{previa['ultimo_mes'][:7]}). Es posible que el SESNSP haya retirado o renombrado alguno de sus "
+            "archivos; se conservan los datos actuales."
+        )
+
+
 # ----------------------------------------------------------------------------- proceso completo
 
 def actualizar_datos(forzar: bool = False, progreso: Progreso = _sin_progreso,
@@ -552,17 +652,21 @@ def actualizar_datos(forzar: bool = False, progreso: Progreso = _sin_progreso,
                 archivos = [ArchivoSesnsp(Path(p).name, str(Path(p).resolve()), nombre=Path(p).name,
                                           ruta_local=Path(p)) for p in archivos_locales]
             else:
+                if not forzar and not datos_disponibles():
+                    restaurar_respaldo(sesion, progreso)
                 progreso("Buscando los archivos vigentes en la página del SESNSP…", None)
                 hay_nuevo, archivos = revisar_actualizacion(sesion)
                 if not forzar and not hay_nuevo and datos_disponibles():
                     progreso("Los datos están actualizados; no hay archivos nuevos.", 1.0)
                     return leer_metadata()
-            return _procesar(sesion, archivos, forzar, progreso, poblacion_local)
+            return _procesar(sesion, archivos, forzar, progreso, poblacion_local,
+                             validar_cobertura=not archivos_locales)
     except requests.RequestException as error:
         raise ErrorDatos(f"Falló la conexión al descargar los datos: {error}") from error
 
 
-def _procesar(sesion, archivos, forzar, progreso, poblacion_local) -> dict:
+def _procesar(sesion, archivos, forzar, progreso, poblacion_local, validar_cobertura=True) -> dict:
+    meta_previa = leer_metadata()
     catalogo: dict = {}
     lecturas: list[_Lectura] = []
     with tempfile.TemporaryDirectory(prefix="descarga_", dir=DIR_DATOS) as tmp:
@@ -588,6 +692,11 @@ def _procesar(sesion, archivos, forzar, progreso, poblacion_local) -> dict:
 
         progreso("Uniendo las series y guardando…", None)
         delitos, catalogo_df, municipios = _combinar(lecturas, catalogo)
+        ultimo = max(l.ultimo_mes for l in lecturas)
+        primer_mes = str(delitos["fecha"].min().date())
+        ultimo_mes = f"{ultimo[0]}-{ultimo[1]:02d}-01"
+        if validar_cobertura:
+            _validar_cobertura(meta_previa, primer_mes, ultimo_mes)
 
         temporales = [
             (_guardar_atomico(lambda p: delitos.to_parquet(p, index=False), ARCHIVO_DELITOS), ARCHIVO_DELITOS),
@@ -600,13 +709,11 @@ def _procesar(sesion, archivos, forzar, progreso, poblacion_local) -> dict:
 
     anteriores = [l for l in lecturas if l.metodologia == "anterior"]
     nuevas = [l for l in lecturas if l.metodologia == "RNID"]
-    ultimo = max(l.ultimo_mes for l in lecturas)
-    meta_previa = leer_metadata()
     meta = {
         "version_esquema": VERSION_ESQUEMA,
         "descargado": datetime.now().isoformat(timespec="seconds"),
-        "primer_mes": str(delitos["fecha"].min().date()),
-        "ultimo_mes": f"{ultimo[0]}-{ultimo[1]:02d}-01",
+        "primer_mes": primer_mes,
+        "ultimo_mes": ultimo_mes,
         "cambio_metodologia": f"{min(l.anios[0] for l in nuevas)}-01-01" if anteriores and nuevas else None,
         "fuente_delitos": URL_SESNSP,
         "archivos": [{"titulo": l.archivo.titulo, "url": l.archivo.url, "nombre": l.archivo.nombre,
@@ -669,6 +776,10 @@ def main(argv: Optional[list] = None) -> int:
                                 archivos_locales=args.local, poblacion_local=args.poblacion)
     except ErrorDatos as error:
         print(f"\nError: {error}", file=sys.stderr)
+        if datos_disponibles():
+            meta = leer_metadata()
+            print(f"Se conservan los datos de {meta['primer_mes'][:7]} a {meta['ultimo_mes'][:7]} en {DIR_DATOS}",
+                  file=sys.stderr)
         return 1
     print(f"Datos de {meta['primer_mes'][:7]} a {meta['ultimo_mes'][:7]} guardados en {DIR_DATOS}")
     return 0

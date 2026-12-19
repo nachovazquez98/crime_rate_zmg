@@ -530,8 +530,12 @@ def _estado_revision() -> dict:
     return {"ultima": 0.0}
 
 
-def descargar_desde_app(forzar: bool = False) -> bool:
-    """Descarga/actualiza los datos mostrando el avance. Regresa True si terminó bien."""
+def descargar_desde_app(forzar: bool = False, automatica: bool = False) -> bool:
+    """Descarga/actualiza los datos mostrando el avance. Regresa True si terminó bien.
+
+    En una actualización automática fallida no se muestra el detalle técnico a quien usa la aplicación:
+    solo se indica con qué datos se continúa (la falla queda registrada por el flujo diario de GitHub).
+    """
     with st.status("Descargando datos del SESNSP y CONAPO…", expanded=True) as estado:
         barra = st.progress(0.0)
         texto = st.empty()
@@ -542,6 +546,7 @@ def descargar_desde_app(forzar: bool = False) -> bool:
                 barra.progress(float(min(max(fraccion, 0.0), 1.0)))
 
         marca_inicial = dx.marca_datos()
+        habia_datos = dx.datos_disponibles()
         try:
             with _candado_descarga():  # si otra sesión ya está descargando, espera a que termine
                 if not forzar and dx.datos_disponibles() and dx.marca_datos() != marca_inicial:
@@ -550,6 +555,18 @@ def descargar_desde_app(forzar: bool = False) -> bool:
                     dx.actualizar_datos(forzar=forzar, progreso=progreso)
             _estado_revision()["ultima"] = time.time()
         except dx.ErrorDatos as error:
+            if not habia_datos and dx.datos_disponibles():
+                # Se obtuvo la copia de respaldo, pero no la publicación más reciente del SESNSP:
+                # se trabaja con la copia y se vuelve a intentar en la siguiente revisión.
+                _estado_revision()["ultima"] = time.time()
+                estado.update(label="Datos listos (copia de respaldo)", state="complete", expanded=False)
+                cargar_datos.clear()
+                return True
+            if automatica and habia_datos:
+                estado.update(label="No fue posible obtener la publicación más reciente del SESNSP; se continúa "
+                                    f"con los datos hasta {mes_texto(dx.leer_metadata()['ultimo_mes'])}.",
+                              state="error", expanded=False)
+                return False
             estado.update(label="No fue posible descargar los datos", state="error")
             st.error(str(error))
             return False
@@ -572,5 +589,4 @@ def revisar_actualizacion_automatica() -> None:
         return
     if hay_nuevo:
         st.info("El SESNSP publicó datos nuevos; la descarga está en curso.")
-        if not descargar_desde_app():
-            st.warning("Se mantienen los datos descargados previamente.")
+        descargar_desde_app(automatica=True)

@@ -213,3 +213,24 @@ def test_delitos_al_alza(app):
     sin_errores(app, "alza con gráficas")
     app.number_input(key="p_alza_minimo").set_value(100_000).run()
     sin_errores(app, "alza sin resultados")
+
+
+def test_actualizacion_automatica_fallida_no_interrumpe_la_app(datos, monkeypatch):
+    """Si el SESNSP cambia sus enlaces, la revisión automática falla sin mostrar el detalle técnico."""
+    from incidencia import descarga as dx
+    from incidencia import procesamiento as dp
+
+    def falla(**_):
+        raise dx.ErrorDatos("detalle técnico de la falla")
+
+    monkeypatch.setattr(dp, "ACTUALIZAR_AUTOMATICAMENTE", True)
+    monkeypatch.setattr(dx, "revisar_actualizacion", lambda *_: (True, []))
+    monkeypatch.setattr(dx, "actualizar_datos", falla)
+    monkeypatch.setitem(dp._estado_revision(), "ultima", 0.0)
+    at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=120).run()
+    sin_errores(at, "actualización fallida")
+    assert not at.error, [e.value for e in at.error]
+    assert at.sidebar.radio(key="nivel").value == "Estados", "la app debe seguir con los datos que tiene"
+    estado = next(b.label for b in at.main.children.values() if b.type == "status")
+    assert estado.startswith("No fue posible obtener la publicación más reciente del SESNSP"), estado
+    assert dx.datos_disponibles()

@@ -1,0 +1,104 @@
+name: Datos
+
+# Cada día verifica la descarga de los datos del SESNSP y publica la copia de los datos procesados en el
+# release «datos», del que parte la aplicación al iniciarse sin datos (por ejemplo, al reiniciarse en
+# Streamlit Community Cloud).
+#
+# - Si el SESNSP publicó cifras nuevas, las descarga, las procesa y actualiza la copia.
+# - Si la descarga falla (por ejemplo, porque el SESNSP cambió el formato de sus enlaces o de sus
+#   archivos), el flujo falla, GitHub avisa por correo y se abre un issue con el detalle. La aplicación
+#   sigue funcionando con la copia anterior. El issue se cierra solo cuando una ejecución posterior
+#   termina bien.
+
+on:
+  schedule:
+    - cron: "17 14 * * *"   # 08:17, hora del centro de México
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publicar la copia en el release «datos»
+  issues: write     # abrir y cerrar el aviso de falla
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+env:
+  INCIDENCIA_RESPALDO: https://github.com/${{ github.repository }}/releases/download/datos
+  AVISO: Falla en la actualización automática de los datos
+
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Descargar y procesar los datos
+        shell: bash
+        run: python -m incidencia 2>&1 | tee salida.log
+
+      - name: Publicar la copia de los datos
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view datos >/dev/null 2>&1; then
+            gh release create datos --latest=false --title "Datos procesados" --notes \
+              "Copia de los datos procesados (SESNSP y CONAPO) que utiliza la aplicación al iniciarse. Se actualiza automáticamente con el flujo «Datos» (.github/workflows/datos.yml)."
+          fi
+          gh release download datos --pattern metadata.json --output publicado.json --clobber 2>/dev/null || true
+          if cmp -s data/metadata.json publicado.json; then
+            echo "La copia publicada ya contiene estos datos."
+          else
+            gh release upload datos data/delitos.parquet data/catalogo_delitos.parquet \
+              data/municipios.parquet data/poblacion.parquet --clobber
+            gh release upload datos data/metadata.json --clobber   # al final: marca la copia como completa
+            echo "Copia de los datos actualizada."
+          fi
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          meta = json.load(open("data/metadata.json", encoding="utf-8"))
+          print(f"**Datos de {meta['primer_mes'][:7]} a {meta['ultimo_mes'][:7]}** ({meta['filas']:,} filas)\n")
+          for a in meta["archivos"]:
+              print(f"- {a['nombre']} ({a['metodologia']}, último mes {a['ultimo_mes']})")
+          EOF
+
+      - name: Cerrar el aviso de falla
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for numero in $(gh issue list --state open --search "in:title \"$AVISO\"" --json number --jq '.[].number'); do
+            gh issue close "$numero" --comment "La ejecución ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} terminó correctamente; la descarga funciona de nuevo."
+          done
+
+      - name: Abrir el aviso de falla
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enlace="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          {
+            echo "La actualización automática de los datos falló: $enlace"
+            echo
+            echo "La aplicación sigue funcionando con la copia anterior de los datos. Causa probable: el SESNSP cambió el formato de sus enlaces o de sus archivos (ver \`docs/metodologia.md\`, sección *Descarga automática*)."
+            echo
+            echo '```'
+            { tr '\r' '\n' < salida.log | grep -v '^Descargando\|^Procesando' | tail -n 30; } 2>/dev/null || true
+            echo '```'
+          } > aviso.md
+          abierto=$(gh issue list --state open --search "in:title \"$AVISO\"" --json number --jq '.[0].number')
+          if [ -n "$abierto" ]; then
+            gh issue comment "$abierto" --body-file aviso.md
+          else
+            gh issue create --title "$AVISO" --body-file aviso.md
+          fi

@@ -64,6 +64,10 @@ Solo se usan las 92 metrópolis oficiales, sin agrupaciones particulares de un e
 - `procesamiento.revisar_actualizacion_automatica` compara, cada 6 horas como máximo, los nombres de los archivos publicados con los registrados en `metadata.json`. Si son distintos, descarga los datos nuevos.
 - `procesamiento.descargar_desde_app` muestra el avance y usa un candado para que dos sesiones no descarguen al mismo tiempo.
 - Si la descarga falla, la aplicación conserva los datos anteriores e informa del error.
+- Sin datos (por ejemplo, al reiniciarse en Streamlit Community Cloud), `descarga.actualizar_datos` primero llama a `restaurar_respaldo`, que obtiene la copia de los datos procesados del release `datos` (`URL_RESPALDO`, variable de entorno `INCIDENCIA_RESPALDO`) y la valida (esquema, número de filas, catálogo completo) antes de usarla. Después consulta al SESNSP. Si esa consulta falla, `descargar_desde_app` continúa con la copia.
+- `descarga._urls_descarga` genera, para cada enlace del SESNSP, las formas de descarga directa en orden de preferencia; `descargar` prueba cada una y descarta las respuestas que son páginas web.
+- `descarga._validar_cobertura` impide reemplazar los datos por otros que cubren un periodo menor.
+- El flujo `.github/workflows/datos.yml` se ejecuta cada día: actualiza la copia del release `datos` cuando hay datos nuevos y, si la descarga falla, termina con error y abre un *issue*, que se cierra solo en la siguiente ejecución correcta.
 
 ## Compatibilidad
 
@@ -77,7 +81,7 @@ La aplicación se prueba con Python 3.10 y 3.12, y con Streamlit 1.50 o posterio
 
 `tests/sinteticos.py` genera archivos con el mismo formato que los del SESNSP (histórico en Windows-1252 y RNID en UTF-8 con BOM) y la tabla de CONAPO, con municipios reales y cifras aleatorias. `tests/conftest.py` los procesa con el mismo flujo que usa la aplicación en una carpeta temporal, sin internet.
 
-- `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces y enlaces de descarga directa.
+- `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces, formas de descarga directa (incluido el reintento cuando el servidor devuelve una página web), copia de respaldo y validación del periodo cubierto.
 - `test_procesamiento.py`: exclusiones, sumas por unidad, tasas, metrópolis, periodos incompletos y tablas.
 - `test_app.py`: la aplicación completa con `streamlit.testing.v1.AppTest` en todos los niveles y secciones.
 

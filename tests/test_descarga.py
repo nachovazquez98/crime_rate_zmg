@@ -104,20 +104,138 @@ def test_sin_enlaces_explica_como_seguir():
         dx.buscar_archivos_sesnsp(SimpleNamespace(get=lambda url, timeout: respuesta))
 
 
+SP = "https://a-my.sharepoint.com"
+
+
 @pytest.mark.parametrize("url, esperado", [
-    ("https://a.sharepoint.com/:u:/g/abc?e=1", "https://a.sharepoint.com/:u:/g/abc?e=1&download=1"),
-    ("https://a.sharepoint.com/:u:/g/abc?download=0", "https://a.sharepoint.com/:u:/g/abc?download=1"),
-    ("https://a-my.sharepoint.com/:u:/r/personal/usr_x/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fusr%5Fx"
-     "%2FDocuments%2FA%2Ezip&parent=%2Fpersonal&share=TOK_1",
-     "https://a-my.sharepoint.com/personal/usr_x/_layouts/15/download.aspx?share=TOK_1"),
+    # enlace para compartir: descarga con download=1 y, como alternativa, con el token de invitado
+    (f"{SP}/:u:/g/personal/usr_x/TOK_0?e=1",
+     [f"{SP}/:u:/g/personal/usr_x/TOK_0?e=1&download=1", f"{SP}/personal/usr_x/_layouts/15/download.aspx?share=TOK_0"]),
+    ("https://a.sharepoint.com/:u:/g/abc?download=0", ["https://a.sharepoint.com/:u:/g/abc?download=1"]),
+    # enlace copiado del explorador de OneDrive (formato de noviembre 2026)
+    (f"{SP}/:u:/r/personal/usr_x/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fusr%5Fx%2FDocuments%2FA%2Ezip"
+     "&parent=%2Fpersonal&share=TOK_1",
+     [f"{SP}/personal/usr_x/_layouts/15/download.aspx?share=TOK_1", f"{SP}/:u:/g/personal/usr_x/TOK_1?download=1"]),
     ("https://a.sharepoint.com/sites/datos/_layouts/15/onedrive.aspx?id=%2Fsites%2Fdatos%2FA.zip&share=TOK2",
-     "https://a.sharepoint.com/sites/datos/_layouts/15/download.aspx?share=TOK2"),
+     ["https://a.sharepoint.com/sites/datos/_layouts/15/download.aspx?share=TOK2",
+      "https://a.sharepoint.com/:u:/g/sites/datos/TOK2?download=1"]),
     ("https://drive.google.com/file/d/ABC_1/view",
-     "https://drive.usercontent.google.com/download?id=ABC_1&export=download&confirm=t"),
-    ("https://www.gob.mx/archivo.zip", "https://www.gob.mx/archivo.zip"),
+     ["https://drive.usercontent.google.com/download?id=ABC_1&export=download&confirm=t"]),
+    ("https://www.gob.mx/archivo.zip", ["https://www.gob.mx/archivo.zip"]),
 ])
-def test_url_de_descarga_directa(url, esperado):
-    assert dx._url_descarga(url) == esperado
+def test_formas_de_descarga_directa(url, esperado):
+    assert dx._urls_descarga(url) == esperado
+
+
+class _Respuesta:
+    """Respuesta HTTP mínima para simular el servidor de descargas."""
+
+    def __init__(self, contenido=b"", tipo="application/zip", estado=200, nombre=""):
+        self.content, self.status_code = contenido, estado
+        self.headers = {"Content-Type": tipo, "Content-Length": str(len(contenido))}
+        if nombre:
+            self.headers["Content-Disposition"] = f'attachment; filename="{nombre}"'
+        self.url, self.is_redirect, self.ok = "", False, estado < 400
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise dx.requests.HTTPError(f"{self.status_code}")
+
+    def iter_content(self, chunk_size=1):
+        return iter([self.content[i:i + 4] for i in range(0, len(self.content), 4)])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+class _Servidor:
+    def __init__(self, rutas):
+        self.rutas, self.pedidas = rutas, []
+
+    def get(self, url, **_):
+        self.pedidas.append(url)
+        return self.rutas.get(url, _Respuesta(estado=404))
+
+
+def test_si_una_forma_devuelve_una_pagina_web_se_prueba_la_siguiente(tmp_path):
+    url = f"{SP}/:u:/r/personal/usr_x/_layouts/15/onedrive.aspx?id=A.zip&share=TOK"
+    primera, segunda = dx._urls_descarga(url)
+    servidor = _Servidor({
+        primera: _Respuesta(b"\n <!DOCTYPE html><html>Iniciar sesi\xc3\xb3n</html>", tipo="application/octet-stream"),
+        segunda: _Respuesta(b"PK\x03\x04contenido", nombre="RNID-2026.zip"),
+    })
+    ruta = dx.descargar(servidor, url, tmp_path, "prueba")
+    assert ruta.name == "RNID-2026.zip" and ruta.read_bytes() == b"PK\x03\x04contenido"
+    assert servidor.pedidas == [primera, segunda]
+
+
+def test_si_ninguna_forma_funciona_el_error_lista_lo_que_se_probo(tmp_path):
+    url = f"{SP}/:u:/g/personal/usr_x/TOK?e=1"
+    servidor = _Servidor({u: _Respuesta(b"<html></html>", tipo="text/html") for u in dx._urls_descarga(url)})
+    with pytest.raises(dx.ErrorDatos, match="Formas de descarga probadas.*download=1.*download.aspx.*--local"):
+        dx.descargar(servidor, url, tmp_path, "prueba")
+
+
+@pytest.fixture
+def carpeta_vacia(datos, monkeypatch, tmp_path):
+    """Carpeta de datos vacía (como la app recién reiniciada); regresa el contenido de los datos sintéticos."""
+    nombres = ("ARCHIVO_DELITOS", "ARCHIVO_CATALOGO", "ARCHIVO_MUNICIPIOS", "ARCHIVO_POBLACION", "ARCHIVO_META")
+    originales = {getattr(dx, n).name: getattr(dx, n).read_bytes() for n in nombres}
+    monkeypatch.setattr(dx, "DIR_DATOS", tmp_path / "data")
+    for n in nombres:
+        monkeypatch.setattr(dx, n, tmp_path / "data" / getattr(dx, n).name)
+    return originales
+
+
+def test_restaura_la_copia_de_respaldo(carpeta_vacia):
+    base = "https://respaldo.example/datos"
+    servidor = _Servidor({f"{base}/{nombre}": _Respuesta(contenido) for nombre, contenido in carpeta_vacia.items()})
+    assert not dx.datos_disponibles()
+    assert dx.restaurar_respaldo(servidor, url_base=base)
+    assert dx.datos_disponibles()
+    assert dx.ARCHIVO_META.read_bytes() == carpeta_vacia["metadata.json"]
+    assert not list(dx.DIR_DATOS.glob("respaldo_*")), "quedó la carpeta temporal"
+
+
+@pytest.mark.parametrize("dano", ["falta_archivo", "filas_distintas", "parquet_cortado"])
+def test_copia_incompleta_no_cambia_nada(carpeta_vacia, dano):
+    base = "https://respaldo.example/datos"
+    archivos = dict(carpeta_vacia)
+    if dano == "falta_archivo":
+        del archivos["poblacion.parquet"]
+    elif dano == "filas_distintas":  # metadata de otra publicación
+        archivos["metadata.json"] = archivos["metadata.json"].replace(b'"filas": ', b'"filas": 1')
+    else:
+        archivos["delitos.parquet"] = archivos["delitos.parquet"][:100]
+    servidor = _Servidor({f"{base}/{nombre}": _Respuesta(contenido) for nombre, contenido in archivos.items()})
+    assert not dx.restaurar_respaldo(servidor, url_base=base)
+    assert not dx.datos_disponibles()
+    assert not [p for p in dx.DIR_DATOS.iterdir()], "la carpeta debe quedar como estaba"
+
+
+def test_sin_direccion_de_respaldo_no_se_consulta(carpeta_vacia):
+    servidor = _Servidor({})
+    assert not dx.restaurar_respaldo(servidor, url_base="")
+    assert servidor.pedidas == []
+
+
+@pytest.mark.parametrize("primer_mes, ultimo_mes, falla", [
+    ("2015-01-01", "2026-11-01", False),   # un mes más
+    ("2015-01-01", "2026-10-01", False),   # mismo periodo (republicación con correcciones)
+    ("2026-01-01", "2026-11-01", True),    # solo se encontró el archivo 2026
+    ("2015-01-01", "2025-12-01", True),    # solo se encontró el archivo histórico
+])
+def test_no_se_reemplazan_datos_por_un_periodo_menor(primer_mes, ultimo_mes, falla):
+    previa = {"primer_mes": "2015-01-01", "ultimo_mes": "2026-10-01"}
+    if falla:
+        with pytest.raises(dx.ErrorDatos, match="se conservan los datos actuales"):
+            dx._validar_cobertura(previa, primer_mes, ultimo_mes)
+    else:
+        dx._validar_cobertura(previa, primer_mes, ultimo_mes)
+    dx._validar_cobertura({}, primer_mes, ultimo_mes)  # sin datos previos no hay con qué comparar
 
 
 def test_catalogo_de_metropolis_incluido():

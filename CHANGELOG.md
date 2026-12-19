@@ -2,6 +2,19 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.4.0] - 2026-12-18
+
+### Añadido
+
+- Copia de respaldo de los datos procesados: el flujo diario `.github/workflows/datos.yml` la publica en el release `datos` del repositorio. La aplicación, al iniciarse sin datos (por ejemplo, al reiniciarse en Streamlit Community Cloud), parte de esa copia en unos segundos y después consulta al SESNSP; si la consulta o la descarga fallan, trabaja con la copia. La variable de entorno `INCIDENCIA_RESPALDO` cambia o desactiva la dirección de la copia.
+- Aviso de fallas: si la descarga del SESNSP falla, el flujo diario termina con error (GitHub avisa por correo) y abre un *issue* con el detalle, que se cierra solo cuando la descarga vuelve a funcionar.
+
+### Cambiado
+
+- Cada enlace del SESNSP se descarga con dos formas alternativas; si una devuelve una página web en lugar del archivo, se prueba la siguiente. El mensaje de error enumera las formas probadas.
+- Los datos no se reemplazan por otros que cubren un periodo menor (por ejemplo, si el SESNSP retira o renombra uno de sus archivos).
+- Si falla una actualización automática, la aplicación indica con qué datos continúa, sin mostrar el detalle técnico a quien la consulta; el detalle queda en el aviso del flujo diario.
+
 ## [2.3.1] - 2026-12-18
 
 ### Corregido

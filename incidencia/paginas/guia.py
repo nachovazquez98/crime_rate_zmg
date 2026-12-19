@@ -155,8 +155,9 @@ def pagina(d: dp.Datos) -> None:
         "segundos) y muestra el avance en pantalla. Si no hay cambios, continúa con los "
         "datos actuales.\n"
         "- Si la descarga falla, se conservan los datos anteriores.\n"
-        "- Al reiniciarse la aplicación en el servidor, los datos se descargan de nuevo y se obtiene la versión "
-        "más reciente.\n"
+        "- Al reiniciarse la aplicación en el servidor, se obtiene la copia de los datos procesados que se publica "
+        "diariamente en el repositorio del proyecto y después se consulta al SESNSP. Si la consulta falla, la "
+        "aplicación trabaja con esa copia.\n"
         "- El botón **Buscar actualización** de la barra lateral realiza la consulta en cualquier momento.\n"
         f"- **Estado actual:** datos hasta {dp.mes_texto(d.fechas[-1])}; última descarga el "
         f"{d.meta.get('descargado', '').replace('T', ' a las ')}.")

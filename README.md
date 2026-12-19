@@ -45,16 +45,29 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-En la primera ejecución, la aplicación descarga los datos del SESNSP y de CONAPO (alrededor de 180 MB; aproximadamente un minuto) y los guarda procesados en la carpeta `data/` (alrededor de 6 MB). Las ejecuciones posteriores abren de inmediato.
+En la primera ejecución, la aplicación obtiene la copia de los datos ya procesados que publica este repositorio (alrededor de 6 MB; unos segundos), la guarda en la carpeta `data/` y verifica si el SESNSP publicó cifras posteriores; en ese caso, las descarga y procesa (alrededor de 180 MB; aproximadamente un minuto). Las ejecuciones posteriores abren de inmediato.
 
 ## Publicación en Streamlit Community Cloud
 
 1. Subir el repositorio a GitHub (la rama que se desea publicar debe existir en GitHub).
 2. Entrar a [share.streamlit.io](https://share.streamlit.io) con la cuenta de GitHub y elegir **Create app** › **Deploy a public app from GitHub**.
 3. Indicar el repositorio, la rama y el archivo principal **`app.py`**. En *Advanced settings* se recomienda Python 3.12.
-4. Elegir **Deploy**. La primera visita prepara los datos (aproximadamente un minuto); después, la aplicación responde de inmediato.
+4. Elegir **Deploy**. La primera visita prepara los datos (unos segundos a partir de la copia de respaldo); después, la aplicación responde de inmediato.
 
-Streamlit Community Cloud no conserva archivos al reiniciarse la aplicación o al entrar en reposo; en ese caso, los datos se vuelven a descargar automáticamente en la siguiente visita.
+Streamlit Community Cloud no conserva archivos al reiniciarse la aplicación o al entrar en reposo; en ese caso, los datos se obtienen de nuevo de la copia de respaldo en la siguiente visita.
+
+## Copia de respaldo y aviso de fallas
+
+El SESNSP cambia cada mes los enlaces de sus archivos y, en ocasiones, su formato. Para que un cambio de este tipo no deje la aplicación sin datos, el flujo [`.github/workflows/datos.yml`](.github/workflows/datos.yml) se ejecuta todos los días en GitHub Actions:
+
+- Descarga y procesa los datos del SESNSP cuando hay una publicación nueva y publica la copia de los datos procesados en el release [`datos`](https://github.com/nachovazquez98/crime_rate_zmg/releases/tag/datos) del repositorio.
+- La aplicación, al iniciarse sin datos, parte de esa copia y después consulta al SESNSP. Si la consulta o la descarga fallan, trabaja con la copia.
+- Si la descarga falla, el flujo termina con error, GitHub envía un correo a la persona responsable del repositorio y se abre un *issue* con el detalle («Falla en la actualización automática de los datos»). El *issue* se cierra solo cuando una ejecución posterior termina bien.
+- El flujo puede ejecutarse en cualquier momento desde la pestaña **Actions** › **Datos** › **Run workflow**.
+
+Los avisos por correo dependen de la configuración de notificaciones de GitHub (*Settings* › *Notifications* › *Actions*). GitHub desactiva los flujos programados de un repositorio público sin actividad durante 60 días y avisa por correo antes de hacerlo; se reactivan desde la pestaña **Actions**.
+
+En una copia (*fork*) del repositorio, la variable de entorno `INCIDENCIA_RESPALDO` indica la dirección de la copia de respaldo; vacía, la desactiva.
 
 ## Actualización de datos desde la terminal
 

@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Debe definirse antes de importar `incidencia`: ahí se fija la carpeta de datos.
 _CARPETA = Path(tempfile.mkdtemp(prefix="incidencia_pruebas_"))
 os.environ["INCIDENCIA_DATOS"] = str(_CARPETA / "data")
+os.environ["INCIDENCIA_RESPALDO"] = ""  # sin copia de respaldo: las pruebas no salen a internet
 
 import sinteticos  # noqa: E402
 from incidencia import descarga as dx  # noqa: E402

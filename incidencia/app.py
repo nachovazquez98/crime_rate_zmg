@@ -15,9 +15,10 @@ def main() -> None:
         st.title("Incidencia delictiva en México")
         st.markdown("Herramienta de consulta y comparación de la incidencia delictiva de los estados, zonas "
                     "metropolitanas y municipios de México, con datos abiertos del SESNSP y de CONAPO.")
-        st.info("Preparación de los datos: se descargan y procesan las cifras oficiales del SESNSP y de CONAPO "
-                "(alrededor de 180 MB). El proceso tarda aproximadamente un minuto; las consultas posteriores "
-                "utilizan los datos ya preparados.", icon=":material/download:")
+        st.info("Preparación de los datos: se obtiene la copia más reciente de las cifras oficiales del SESNSP y "
+                "de CONAPO ya procesadas y se verifica si el SESNSP publicó cifras posteriores. En ese caso, se "
+                "descargan y procesan (alrededor de 180 MB; aproximadamente un minuto). Las consultas "
+                "posteriores utilizan los datos ya preparados.", icon=":material/download:")
         if dp.descargar_desde_app():
             st.rerun()
         st.stop()
