@@ -200,6 +200,13 @@ def _url_descarga(url: str) -> str:
     """Convierte un enlace para compartir (SharePoint/OneDrive o Google Drive) en uno de descarga directa."""
     partes = urlsplit(url)
     if "sharepoint.com" in partes.netloc or "1drv.ms" in partes.netloc:
+        # Enlace copiado del explorador de OneDrive (…/_layouts/15/onedrive.aspx?id=…&share=<token>):
+        # el token de invitado se descarga con download.aspx del mismo sitio.
+        token = dict(parse_qsl(partes.query)).get("share")
+        sitio = re.match(r"(?:/:\w+:/\w)?(/(?:personal|sites|teams)/[^/]+)", partes.path)
+        if token and sitio:
+            return urlunsplit((partes.scheme, partes.netloc, f"{sitio.group(1)}/_layouts/15/download.aspx",
+                               urlencode({"share": token}), ""))
         consulta = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "download"]
         consulta.append(("download", "1"))
         return urlunsplit(partes._replace(query=urlencode(consulta)))

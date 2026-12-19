@@ -2,6 +2,12 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.3.1] - 2026-12-18
+
+### Corregido
+
+- Descarga de los datos de noviembre 2026: el SESNSP publicó el archivo de 2026 con un enlace del explorador de OneDrive (`…/onedrive.aspx?id=…&share=…`), que devolvía una página web en lugar del archivo. Ese tipo de enlace ahora se descarga con el token de invitado (`…/_layouts/15/download.aspx?share=…`).
+
 ## [2.3.0] - 2026-12-18
 
 ### Cambiado

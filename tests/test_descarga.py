@@ -107,6 +107,11 @@ def test_sin_enlaces_explica_como_seguir():
 @pytest.mark.parametrize("url, esperado", [
     ("https://a.sharepoint.com/:u:/g/abc?e=1", "https://a.sharepoint.com/:u:/g/abc?e=1&download=1"),
     ("https://a.sharepoint.com/:u:/g/abc?download=0", "https://a.sharepoint.com/:u:/g/abc?download=1"),
+    ("https://a-my.sharepoint.com/:u:/r/personal/usr_x/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fusr%5Fx"
+     "%2FDocuments%2FA%2Ezip&parent=%2Fpersonal&share=TOK_1",
+     "https://a-my.sharepoint.com/personal/usr_x/_layouts/15/download.aspx?share=TOK_1"),
+    ("https://a.sharepoint.com/sites/datos/_layouts/15/onedrive.aspx?id=%2Fsites%2Fdatos%2FA.zip&share=TOK2",
+     "https://a.sharepoint.com/sites/datos/_layouts/15/download.aspx?share=TOK2"),
     ("https://drive.google.com/file/d/ABC_1/view",
      "https://drive.usercontent.google.com/download?id=ABC_1&export=download&confirm=t"),
     ("https://www.gob.mx/archivo.zip", "https://www.gob.mx/archivo.zip"),
