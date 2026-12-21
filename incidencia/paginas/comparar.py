@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import lugares
 from incidencia import procesamiento as dp
 
 ORDEN = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos", "Cambio % respecto al año anterior": "cambio_pct"}
@@ -17,16 +18,13 @@ FORMATOS = {"tasa": ",.0f", "delitos": ",.0f", "cambio_pct": "+,.1f"}
 MAXIMO_GRAFICA = 40
 
 
-def pagina(d: dp.Datos, ctx) -> None:
-    plural = ctx.plural if ctx else "lugares"
-    ui.encabezado(
-        "Comparar lugares",
-        f"Ordena {ctx.g('todos los', 'todas las') if ctx else 'todos los'} {plural} de mayor a menor y muestra "
-        "la posición de cada uno respecto a la referencia.")
+def pagina(d: dp.Datos) -> None:
+    ui.encabezado("Comparar lugares",
+                  "Ordena de mayor a menor los lugares del nivel elegido y muestra la posición de cada uno "
+                  "respecto a la referencia.")
+    ctx = lugares.recuadro_lugares(d, lugares.RESALTAR)
     if ctx is None:
-        ui.pedir_estado()
         return
-    ui.subtitulo(d, ctx)
 
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
@@ -81,7 +79,7 @@ def pagina(d: dp.Datos, ctx) -> None:
         f"Cada barra es {ctx.g('un', 'una')} {ctx.singular}; la {ui.LINEA_REFERENCIA} es "
         f"{ctx.referencia.nombre}, y las barras que la rebasan están por encima de la referencia. "
         + ("Rojo indica que los delitos aumentaron; verde, que disminuyeron." if columna == "cambio_pct" else
-           "En azul intenso, los lugares elegidos en la barra lateral."))
+           f"En azul intenso, {ctx.g('los', 'las')} {ctx.plural} {ctx.g('resaltados', 'resaltadas')}."))
     if columna == "cambio_pct" and d.cambio_metodologia is not None and ctx.ids is not None:
         st.caption("Si el periodo incluye enero de 2026, algunas variaciones pueden deberse a la nueva "
                    "metodología del SESNSP y no a un cambio real.")

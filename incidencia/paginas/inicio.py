@@ -34,14 +34,14 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
     st.header("Uso en tres pasos")
     st.markdown(
         "1. Abrir una sección en el **menú superior**.\n"
-        "2. En la **barra lateral** (a la izquierda), elegir si se comparan estados, zonas metropolitanas o "
-        "municipios, y los lugares que aparecerán en las gráficas.\n"
-        "3. En el recuadro **Ajustes** de la sección, elegir el delito y las opciones. Lo elegido se conserva al "
-        "cambiar de sección.")
+        "2. En el recuadro **1. Lugares**, elegir si se comparan estados, zonas metropolitanas o municipios, y "
+        "los lugares que se analizan.\n"
+        "3. En el recuadro **2. Ajustes**, elegir el delito y las opciones de la sección. Lo elegido se conserva "
+        "al cambiar de sección.")
     st.info("**Ejemplo.** Homicidio doloso en los municipios de la zona metropolitana de Monterrey: abrir "
-            "**Comparar lugares**; en la barra lateral, elegir **Municipios** y **Nuevo León** (su zona "
-            "metropolitana se elige automáticamente); en **Ajustes**, elegir **Homicidio** › **Homicidio doloso**.",
-            icon=":material/lightbulb:")
+            "**Comparar lugares**; en **1. Lugares**, elegir **Municipios** y **Nuevo León** (su zona "
+            "metropolitana se elige automáticamente); en **2. Ajustes**, elegir **Homicidio** › "
+            "**Homicidio doloso**.", icon=":material/lightbulb:")
 
     st.header("Antes de interpretar las cifras")
     st.markdown(

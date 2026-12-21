@@ -50,21 +50,6 @@ AYUDA_TASA = ("Delitos por cada 100 mil habitantes: permite comparar lugares de 
 
 # ----------------------------------------------------------------------------- estado de los widgets
 
-# Inicio y la Guía no tienen filtros. Si se llega a ellas desde una sección de análisis, Streamlit conserva
-# la barra lateral vacía; esta regla la oculta. En pantallas angostas la barra contiene el menú de secciones
-# (stSidebarNav) y entonces no se oculta.
-_SIN_BARRA_LATERAL = """<style>
-body:not(:has([data-testid="stSidebarNav"])) [data-testid="stSidebar"],
-body:not(:has([data-testid="stSidebarNav"])) [data-testid="stExpandSidebarButton"],
-body:not(:has([data-testid="stSidebarNav"])) [data-testid="stSidebarCollapsedControl"]
-{ display: none !important; }
-</style>"""
-
-
-def ocultar_barra_lateral_vacia() -> None:
-    st.markdown(_SIN_BARRA_LATERAL, unsafe_allow_html=True)
-
-
 def inicial(clave: str, valor) -> None:
     """Valor inicial de un widget (sin pasarlo como `value`, para poder conservarlo entre páginas)."""
     if clave not in st.session_state:
@@ -83,15 +68,10 @@ def encabezado(titulo: str, descripcion: str) -> None:
     st.markdown(descripcion)
 
 
-def subtitulo(d: dp.Datos, ctx: dp.Contexto) -> None:
-    """Resumen de los filtros elegidos en la barra lateral."""
-    partes = [f"**Lugares:** {ctx.titulo}", f"**Referencia:** {ctx.referencia.nombre}",
-              f"**Datos hasta:** {dp.mes_texto(d.fechas[-1])}"]
-    st.caption(" · ".join(partes))
-
-
-def panel_opciones(titulo: str = "Ajustes"):
+def panel_opciones(titulo: str = "2. Ajustes"):
     """Recuadro compacto con los controles de la sección (primero el delito, después las opciones propias).
+
+    Va después del recuadro «1. Lugares» (``lugares.recuadro_lugares``).
 
     Las opciones no llevan una explicación cada una: la línea de resumen (``resumen_ajustes``) explica solo lo
     elegido, para no presentar toda la información a la vez.
@@ -116,15 +96,10 @@ def nota_lectura(texto: str) -> None:
     st.caption(f"**Cómo leer la gráfica.** {texto}")
 
 
-def pedir_estado() -> None:
-    st.info("Seleccione un estado en la barra lateral para comparar sus municipios.",
-            icon=":material/arrow_back:")
-
-
-def pedir_seleccion(ctx: dp.Contexto) -> None:
-    st.info(f"Seleccione al menos {ctx.g('un', 'una')} {ctx.singular} en la barra lateral o utilice el botón "
-            "**Todos**.",
-            icon=":material/arrow_back:")
+def pedir_seleccion(ctx: dp.Contexto, minimo: int = 1) -> None:
+    cuantos = {1: ctx.g("un", "una"), 2: "dos"}.get(minimo, str(minimo))
+    st.info(f"Seleccione al menos {cuantos} {ctx.singular if minimo == 1 else ctx.plural} en el recuadro "
+            "**1. Lugares** o utilice el botón **Todos**.", icon=":material/arrow_upward:")
 
 
 def aviso_metodologia(d: dp.Datos) -> None:
@@ -178,10 +153,16 @@ def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
     return replace(ctx, ids=ids, delito=nombre)
 
 
-def _opcion_delito(etiqueta: str, opciones: list, clave: str, todos: str):
-    if st.session_state.get(clave) not in [None, *opciones]:  # p. ej. una categoría que dejó de publicarse
-        st.session_state[clave] = None
-    return st.selectbox(etiqueta, [None, *opciones], key=clave, format_func=lambda o: todos if o is None else o)
+def _opcion_delito(etiqueta: str, opciones: list, clave: str, todos: str) -> Optional[str]:
+    """Devuelve la categoría elegida, o ``None`` si se eligió «Todos…».
+
+    «Todos…» es una opción de texto y no ``None``: Streamlit interpreta ``None`` como «sin elegir» y, al
+    conservar el valor entre secciones, mostraría el texto genérico de la lista vacía.
+    """
+    if st.session_state.get(clave) not in [todos, *opciones]:  # p. ej. una categoría que dejó de publicarse
+        st.session_state[clave] = todos
+    elegida = st.selectbox(etiqueta, [todos, *opciones], key=clave)
+    return None if elegida == todos else elegida
 
 
 def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> str:

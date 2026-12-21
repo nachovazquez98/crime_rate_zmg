@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import lugares
 from incidencia import procesamiento as dp
 
 VENTANAS = {"1 mes": 1, "3 meses": 3, "6 meses": 6, "1 año": 12}
@@ -16,28 +17,22 @@ def _ventana_inicial(d: dp.Datos) -> str:
     return "1 mes"
 
 
-def pagina(d: dp.Datos, ctx) -> None:
+def pagina(d: dp.Datos) -> None:
     ui.encabezado("Delitos al alza",
                   "Lista los delitos que más aumentaron en los meses recientes frente a los meses inmediatamente "
                   "anteriores; sirve como alerta temprana.")
+    ctx = lugares.recuadro_lugares(d, lugares.REVISAR)
     if ctx is None:
-        ui.pedir_estado()
         return
-    ui.subtitulo(d, ctx)
 
-    alcances = ["Selección", f"{ctx.g('Todos los', 'Todas las')} {ctx.plural}"]
-    ui.inicial("p_alza_alcance", alcances[0])
-    if st.session_state["p_alza_alcance"] not in alcances:
-        st.session_state["p_alza_alcance"] = alcances[0]
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        c1, c2, c3 = st.columns([1.9, 2.2, 1.5])
+        c1, c2 = st.columns([1.9, 3.7])
         ui.inicial("p_alza_ventana", _ventana_inicial(d))
         ventana = c1.radio("Periodo de comparación", list(VENTANAS), key="p_alza_ventana", horizontal=True)
         ui.inicial("p_alza_nivel", "Subtipo de delito")
         etiqueta_nivel = c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_alza_nivel", horizontal=True)
         nivel = dp.NIVELES_DELITO[etiqueta_nivel]
-        alcance = c3.radio("Lugares", alcances, key="p_alza_alcance", horizontal=True)
         c4, c5 = st.columns([1.9, 3.7])
         ui.inicial("p_alza_minimo", 20)
         minimo = c4.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo")
@@ -54,7 +49,7 @@ def pagina(d: dp.Datos, ctx) -> None:
             f"Solo se incluyen los casos con al menos {int(minimo):,} delitos en alguno de los dos periodos: con "
             "pocos delitos, los porcentajes exageran (pasar de 1 a 3 casos es +200 %).")
 
-    unidades = list(ctx.seleccionadas) if alcance == alcances[0] else list(ctx.unidades)
+    unidades = list(ctx.seleccionadas)
     if con_referencia:
         unidades.append(ctx.referencia)
     if not unidades:

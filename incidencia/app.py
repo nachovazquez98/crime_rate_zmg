@@ -1,16 +1,13 @@
-"""Arma la app: descarga inicial, carga de datos, barra lateral y navegación entre páginas.
+"""Arma la app: descarga inicial, carga de datos y navegación entre páginas.
 
 Se ejecuta desde ``app.py`` en la raíz del proyecto (``streamlit run app.py``).
 """
 import streamlit as st
 
-from incidencia import componentes as ui
 from incidencia import descarga as dx
 from incidencia import procesamiento as dp
-from incidencia.barra_lateral import barra_lateral, conservar_widgets
+from incidencia.lugares import conservar_widgets
 from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio
-
-SECCIONES_ANALISIS = ("comparar", "evolucion", "delitos", "alza")
 
 
 def main() -> None:
@@ -30,26 +27,19 @@ def main() -> None:
     d = dp.cargar_datos(dx.marca_datos())
     conservar_widgets()
 
-    contexto: dict = {}
+    # Sin barra lateral: cada sección de análisis elige sus lugares en su propio recuadro «1. Lugares».
     paginas = {
         "inicio": st.Page(lambda: inicio.pagina(d, paginas), title="Inicio", icon=":material/home:",
                           url_path="inicio", default=True),
-        "comparar": st.Page(lambda: comparar.pagina(d, contexto["ctx"]), title="Comparar lugares",
+        "comparar": st.Page(lambda: comparar.pagina(d), title="Comparar lugares",
                             icon=":material/leaderboard:", url_path="comparar"),
-        "evolucion": st.Page(lambda: evolucion.pagina(d, contexto["ctx"]), title="Evolución en el tiempo",
+        "evolucion": st.Page(lambda: evolucion.pagina(d), title="Evolución en el tiempo",
                              icon=":material/show_chart:", url_path="evolucion"),
-        "delitos": st.Page(lambda: delitos.pagina(d, contexto["ctx"]), title="Tipos de delito",
+        "delitos": st.Page(lambda: delitos.pagina(d), title="Tipos de delito",
                            icon=":material/category:", url_path="tipos-de-delito"),
-        "alza": st.Page(lambda: alza.pagina(d, contexto["ctx"]), title="Delitos al alza",
+        "alza": st.Page(lambda: alza.pagina(d), title="Delitos al alza",
                         icon=":material/trending_up:", url_path="delitos-al-alza"),
         "guia": st.Page(lambda: guia.pagina(d), title="Guía y metodología", icon=":material/menu_book:",
                         url_path="guia"),
     }
-    navegacion = st.navigation(list(paginas.values()), position="top")
-    # Solo las secciones de análisis usan los filtros; Inicio y la Guía se muestran sin barra lateral.
-    analisis = navegacion.url_path in {paginas[clave].url_path for clave in SECCIONES_ANALISIS}
-    if analisis:
-        contexto["ctx"] = barra_lateral(d)
-    navegacion.run()
-    if not analisis:
-        ui.ocultar_barra_lateral_vacia()
+    st.navigation(list(paginas.values()), position="top").run()

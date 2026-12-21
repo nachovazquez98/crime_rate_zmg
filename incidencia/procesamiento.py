@@ -68,14 +68,13 @@ class Unidad:
 
 @dataclass(frozen=True)
 class Contexto:
-    """Lo que el usuario eligió en la barra lateral y, dentro de cada sección, el delito."""
+    """Lo elegido en el recuadro «1. Lugares» y, en el recuadro «2. Ajustes» de cada sección, el delito."""
     nivel: str                     # "Estados", "Zonas metropolitanas" o "Municipios"
     plural: str                    # "estados", "zonas metropolitanas", "municipios"
     singular: str                  # "estado", "zona metropolitana", "municipio"
-    titulo: str                    # p. ej. "Municipios de Jalisco"
-    referencia: Unidad             # Nacional o el total del estado
+    referencia: Unidad             # Nacional, el total del estado o el de su zona metropolitana
     unidades: tuple                # todas las unidades que se pueden comparar
-    seleccion: tuple               # nombres elegidos para las gráficas
+    seleccion: tuple               # nombres de los lugares elegidos (en Tipos de delito, uno solo)
     ids: Optional[tuple] = None    # filtro de delito de la sección (None = todos)
     delito: str = "Todos los delitos"
     clave: str = field(default="")  # identifica el contexto, para las claves de los widgets

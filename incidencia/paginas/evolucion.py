@@ -2,6 +2,7 @@
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import lugares
 from incidencia import procesamiento as dp
 
 VISTAS = ["Comparar en el tiempo", "Tendencia y estacionalidad", "Aporte al total"]
@@ -14,13 +15,11 @@ DESCRIPCION_VISTAS = {
 }
 
 
-def pagina(d: dp.Datos, ctx) -> None:
-    ui.encabezado("Evolución en el tiempo",
-                  "Muestra cómo han cambiado los delitos desde 2015 en los lugares elegidos en la barra lateral.")
+def pagina(d: dp.Datos) -> None:
+    ui.encabezado("Evolución en el tiempo", "Muestra cómo han cambiado los delitos desde 2015 en los lugares elegidos.")
+    ctx = lugares.recuadro_lugares(d, lugares.GRAFICAR)
     if ctx is None:
-        ui.pedir_estado()
         return
-    ui.subtitulo(d, ctx)
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
         ui.inicial("p_evo_vista", VISTAS[0])
@@ -89,7 +88,7 @@ def _comparar(d: dp.Datos, ctx, indicador: str, periodo: str, grafica: str, desd
         ui.mapa_calor(datos, periodo, titulo, formato, referencia)
     ui.nota_lectura(
         ("Cada línea es" if grafica == "Líneas" else "Cada fila es")
-        + f" {ctx.g('uno de los', 'una de las')} {ctx.plural} {ctx.g('elegidos', 'elegidas')} en la barra lateral"
+        + f" {ctx.g('uno de los', 'una de las')} {ctx.plural} {ctx.g('elegidos', 'elegidas')}"
         + (f"; la {ui.LINEA_REFERENCIA} es {ctx.referencia.nombre}. " if con_referencia and grafica == "Líneas"
            else ". ")
         + ("Una línea que sube indica más delitos; una que baja, menos." if grafica == "Líneas" else
@@ -112,8 +111,8 @@ def _ajustes_tendencia(ctx) -> dict:
     ui.inicial("p_evo_desc_ind", "Tasa por 100 mil hab.")
     indicador = c2.radio("Indicador", list(ui.INDICADORES), key="p_evo_desc_ind", horizontal=True)
     return {"nombre": nombre, "indicador": indicador,
-            "explicacion": "La lista de lugares empieza con la referencia y sigue con los elegidos en la barra "
-                           "lateral."}
+            "explicacion": "La lista de lugares empieza con la referencia y sigue con los elegidos en el "
+                           "recuadro **1. Lugares**."}
 
 
 def _tendencia(d: dp.Datos, ctx, nombre: str, indicador: str) -> None:
@@ -134,8 +133,7 @@ def _tendencia(d: dp.Datos, ctx, nombre: str, indicador: str) -> None:
 
 def _aporte(d: dp.Datos, ctx) -> None:
     if len(ctx.seleccion) < 2:
-        st.info(f"Seleccione al menos dos {ctx.plural} en la barra lateral o utilice el botón **Todos**.",
-                icon=":material/arrow_back:")
+        ui.pedir_seleccion(ctx, minimo=2)
         return
     conteos, _ = dp.series(d, ctx.seleccionadas, ctx.ids)
     st.subheader(f"Aporte de cada {ctx.singular} al total de delitos")

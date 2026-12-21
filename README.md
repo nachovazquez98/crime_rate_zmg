@@ -13,15 +13,15 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 - **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
 - **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
-- **Filtro de delitos.** Tipo, subtipo y modalidad, al inicio del recuadro **Ajustes** de cada sección de análisis; el subtipo y la modalidad aparecen solo después de elegir el tipo. La elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
+- **Filtro de delitos.** Tipo, subtipo y modalidad, al inicio del recuadro **2. Ajustes** de cada sección de análisis; el subtipo y la modalidad aparecen solo después de elegir el tipo. La elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
-- **Diseño paso a paso.** Cada sección de análisis sigue el mismo orden: una frase sobre lo que muestra, un recuadro **Ajustes** compacto con una línea que explica solo lo elegido, el resultado y una indicación breve de cómo leerlo. Sin ventanas ocultas: toda la información está a la vista, pero no toda a la vez. Las tablas se descargan en formato CSV.
+- **Diseño paso a paso.** Cada sección de análisis sigue el mismo orden: una frase sobre lo que muestra, el recuadro **1. Lugares**, el recuadro **2. Ajustes** con una línea que explica solo lo elegido, el resultado y una indicación breve de cómo leerlo. Sin ventanas ocultas: toda la información está a la vista, pero no toda a la vez. Las tablas se descargan en formato CSV.
 - **Actualización automática.** El SESNSP publica cifras nuevas cada mes; una tarea diaria de GitHub Actions y la propia aplicación (como máximo cada 6 horas, mientras recibe visitas) verifican si hay datos nuevos y los descargan sin intervención (detalle en la [metodología](docs/metodologia.md#2-fuentes)).
 
 ## Secciones de la aplicación
 
-El menú superior cambia de sección. La barra lateral izquierda (nivel de análisis y lugares) aparece solo en las cuatro secciones de análisis, que son las que la usan; *Inicio* y *Guía y metodología* se muestran sin ella. El delito y las opciones de cada sección se eligen en su recuadro **Ajustes**.
+El menú superior cambia de sección; la aplicación no tiene barra lateral. Cada sección de análisis inicia con dos recuadros: **1. Lugares** (nivel de análisis y lugares, solo con los controles que la sección utiliza) y **2. Ajustes** (delito y opciones de la sección). Lo elegido se conserva al cambiar de sección.
 
 | Sección | Contenido |
 |---|---|
@@ -89,7 +89,7 @@ Estos comandos permiten programar la actualización en un servidor (por ejemplo,
 │   ├── descarga.py            Descarga y lectura de SESNSP, CONAPO y metrópolis; línea de comandos
 │   ├── procesamiento.py       Carga de datos, unidades de análisis, series, tasas y tablas
 │   ├── componentes.py         Gráficas, controles y textos compartidos
-│   ├── barra_lateral.py       Nivel de análisis y selección de lugares
+│   ├── lugares.py             Recuadro «1. Lugares»: nivel de análisis y selección de lugares
 │   ├── app.py                 Navegación entre secciones
 │   ├── paginas/               Una función `pagina` por sección
 │   └── catalogos/

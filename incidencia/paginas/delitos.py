@@ -4,41 +4,32 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import lugares
 from incidencia import procesamiento as dp
 
 
-def pagina(d: dp.Datos, ctx) -> None:
+def pagina(d: dp.Datos) -> None:
     ui.encabezado("Tipos de delito",
                   "Muestra qué delitos se registran más en un lugar, cuánto representa cada uno y cómo cambió "
                   "frente al año anterior.")
+    ctx = lugares.recuadro_lugares(d, lugares.UNO)
     if ctx is None:
-        ui.pedir_estado()
         return
-    ui.subtitulo(d, ctx)
+    nombre = ctx.seleccion[0]
 
-    opciones = [ctx.referencia.nombre, *ctx.seleccion,
-                *[u.nombre for u in ctx.unidades if u.nombre not in ctx.seleccion]]
-    clave = f"p_del_lugar_{ctx.clave}"
-    ui.inicial(clave, ctx.referencia.nombre)  # panorama general del nivel elegido
-    if st.session_state[clave] not in opciones:
-        st.session_state[clave] = ctx.referencia.nombre
     ventanas = dp.opciones_ventana(d)
     ui.inicial("p_del_ventana", dp.ULTIMOS_12)
     if st.session_state["p_del_ventana"] not in ventanas:
         st.session_state["p_del_ventana"] = dp.ULTIMOS_12
     ui.inicial("p_del_nivel", "Subtipo de delito")
-
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        c1, c2, c3 = st.columns([1.6, 2.4, 1.1])
-        nombre = c1.selectbox("Lugar", opciones, key=clave)
-        etiqueta_nivel = c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel", horizontal=True)
+        c1, c2 = st.columns([2.4, 1.1])
+        etiqueta_nivel = c1.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel", horizontal=True)
         nivel = dp.NIVELES_DELITO[etiqueta_nivel]
-        opcion = c3.selectbox("Periodo", ventanas, key="p_del_ventana")
-        ui.resumen_ajustes(
-            ui.DESCRIPCION_NIVELES_DELITO[etiqueta_nivel],
-            f"Se desglosa **{ctx.delito}**." if ctx.ids is not None else "",
-            "La lista de lugares empieza con la referencia y los elegidos en la barra lateral.")
+        opcion = c2.selectbox("Periodo", ventanas, key="p_del_ventana")
+        ui.resumen_ajustes(ui.DESCRIPCION_NIVELES_DELITO[etiqueta_nivel],
+                           f"Se desglosa **{ctx.delito}**." if ctx.ids is not None else "")
 
     unidad = ctx.unidad(nombre)
     tabla = dp.tabla_composicion(d, unidad, nivel, ctx.ids, opcion)
@@ -74,7 +65,8 @@ def pagina(d: dp.Datos, ctx) -> None:
     vigentes = [c for c in guardadas if c in categorias_todas]
     if len(vigentes) != len(guardadas):  # cambió el delito o el periodo y ya no existen algunas categorías
         st.session_state[clave_cat] = vigentes or categorias_todas[:5]
-    with ui.panel_opciones():  # a todo el ancho: dentro de columnas la lista oculta los delitos que no caben
+    # A todo el ancho: dentro de columnas, la lista oculta los delitos que no caben.
+    with ui.panel_opciones("Ajustes de la gráfica"):
         categorias = st.multiselect("Delitos a graficar", categorias_todas, key=clave_cat)
         periodo = ui.selector_periodo("p_del_periodo")
         ui.resumen_ajustes("Inicialmente, los cinco delitos más frecuentes; se pueden agregar o quitar de la "

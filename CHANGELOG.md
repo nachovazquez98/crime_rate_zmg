@@ -2,6 +2,20 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.6.0] - 2026-12-20
+
+### Cambiado
+
+- La aplicación ya no tiene barra lateral. El nivel de análisis y los lugares se eligen dentro de cada sección de análisis, en el recuadro **1. Lugares**, antes del recuadro **2. Ajustes** (delito y opciones). Lo elegido se conserva al cambiar de sección.
+- Cada sección muestra solo los controles de lugares que utiliza: *Comparar lugares*, la lista de lugares que se resaltan; *Evolución en el tiempo*, la lista de lugares de las gráficas; *Tipos de delito*, un solo lugar; *Delitos al alza*, todos los lugares o una selección (la lista aparece solo con *Selección*).
+- El tipo de metrópoli se elige en una lista de selección y el nivel de análisis en una sola fila, para que el recuadro ocupe poco espacio. Una sola línea al final del recuadro describe lo elegido y la referencia.
+- Se retira la línea de resumen bajo el título de cada sección, que repetía lo elegido en los filtros.
+
+### Corregido
+
+- Al volver a una sección, el selector de delito mostraba un texto genérico en inglés en lugar de «Todos los delitos» (lo mismo ocurría con «Todos los subtipos» y «Todas las modalidades»).
+- El aviso para elegir lugares en *Aporte al total* indica «al menos dos» en letra.
+
 ## [2.5.0] - 2026-12-20
 
 ### Cambiado
