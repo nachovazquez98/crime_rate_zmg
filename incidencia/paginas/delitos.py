@@ -8,16 +8,13 @@ from incidencia import procesamiento as dp
 
 
 def pagina(d: dp.Datos, ctx) -> None:
-    ui.encabezado(
-        "Tipos de delito",
-        "Esta sección muestra **los delitos que más se registran en un lugar**, el porcentaje que representa cada "
-        "uno y su variación frente al año anterior. Permite conocer la composición de la delincuencia de un "
-        "lugar y seguir la evolución de cada tipo de delito.")
+    ui.encabezado("Tipos de delito",
+                  "Muestra qué delitos se registran más en un lugar, cuánto representa cada uno y cómo cambió "
+                  "frente al año anterior.")
     if ctx is None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
-    ctx = ui.filtro_delito(d, ctx)
 
     opciones = [ctx.referencia.nombre, *ctx.seleccion,
                 *[u.nombre for u in ctx.unidades if u.nombre not in ctx.seleccion]]
@@ -32,16 +29,16 @@ def pagina(d: dp.Datos, ctx) -> None:
     ui.inicial("p_del_nivel", "Subtipo de delito")
 
     with ui.panel_opciones():
-        c1, c2, c3 = st.columns([1.6, 2, 1.1])
+        ctx = ui.filtro_delito(d, ctx)
+        c1, c2, c3 = st.columns([1.6, 2.4, 1.1])
         nombre = c1.selectbox("Lugar", opciones, key=clave)
-        ui.explicar(f"Inicialmente se muestra la referencia ({ctx.referencia.nombre}). La lista sigue con los "
-                    "lugares elegidos en la barra lateral y al final el resto.", c1)
-        nivel = dp.NIVELES_DELITO[c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel",
-                                           captions=ui.DESCRIPCION_NIVELES_DELITO)]
+        etiqueta_nivel = c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel", horizontal=True)
+        nivel = dp.NIVELES_DELITO[etiqueta_nivel]
         opcion = c3.selectbox("Periodo", ventanas, key="p_del_ventana")
-        ui.explicar("Los 12 meses más recientes o un año completo.", c3)
-    if ctx.ids is not None:
-        st.caption(f"Se desglosa el delito elegido en el recuadro Delito: **{ctx.delito}**.")
+        ui.resumen_ajustes(
+            ui.DESCRIPCION_NIVELES_DELITO[etiqueta_nivel],
+            f"Se desglosa **{ctx.delito}**." if ctx.ids is not None else "",
+            "La lista de lugares empieza con la referencia y los elegidos en la barra lateral.")
 
     unidad = ctx.unidad(nombre)
     tabla = dp.tabla_composicion(d, unidad, nivel, ctx.ids, opcion)
@@ -52,8 +49,8 @@ def pagina(d: dp.Datos, ctx) -> None:
     st.subheader(f"Delitos más frecuentes: {nombre}")
     st.caption(f"Periodo: {dp.texto_ventana(d, opcion)}.")
     _barras(tabla.head(15))
-    ui.explicar("Cada barra es un delito; la cifra a la derecha es el porcentaje que representa del total. Se "
-                "muestran los 15 más frecuentes; la tabla incluye todos.")
+    ui.nota_lectura("Cada barra es un delito; la cifra a la derecha es el porcentaje del total. Se muestran los 15 "
+                    "más frecuentes; la tabla incluye todos.")
     vista = tabla.reset_index()
     ancho_delito = min(560, 30 + 7 * int(vista["delito"].str.len().max()))  # para que el nombre se lea completo
     st.dataframe(vista, hide_index=True, column_config={
@@ -64,10 +61,8 @@ def pagina(d: dp.Datos, ctx) -> None:
         "delitos_anteriores": ui.columna_entera("Año anterior"),
         "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f"),
     })
-    ui.explicar("**Año anterior:** delitos en los mismos meses del año previo · **Cambio %:** positivo si "
-                "aumentaron, negativo si disminuyeron. El cambio queda vacío (None) si el delito no tuvo registros "
-                "en el año anterior o si la categoría no existe en los dos periodos; por ejemplo, las que se "
-                "registran a partir de la metodología 2026.")
+    ui.explicar("**Año anterior:** mismos meses del año previo · **Cambio %:** vacío si el delito no tuvo "
+                "registros el año anterior o si su categoría existe en una sola de las dos metodologías.")
     _nota_clasificacion_anterior(d, tabla.index, nivel)
     ui.boton_csv(vista, "tipos_de_delito", indice=False)
 
@@ -81,8 +76,9 @@ def pagina(d: dp.Datos, ctx) -> None:
         st.session_state[clave_cat] = vigentes or categorias_todas[:5]
     with ui.panel_opciones():  # a todo el ancho: dentro de columnas la lista oculta los delitos que no caben
         categorias = st.multiselect("Delitos a graficar", categorias_todas, key=clave_cat)
-        ui.explicar("Inicialmente, los cinco más frecuentes. Se pueden agregar o quitar delitos de la lista.")
         periodo = ui.selector_periodo("p_del_periodo")
+        ui.resumen_ajustes("Inicialmente, los cinco delitos más frecuentes; se pueden agregar o quitar de la "
+                           "lista.")
     conteos = dp.conteos_por_categoria(d, unidad, nivel, ctx.ids)[categorias]
     poblacion = dp.poblacion_unidad(d, unidad)
     c, tasa = dp.por_periodo(conteos, poblacion, periodo)

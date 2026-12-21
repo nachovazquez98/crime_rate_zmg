@@ -33,16 +33,37 @@ COLOR_ETIQUETAS = "#8a8a8a"
 TEXTO_CAMBIO = "Nueva metodología del SESNSP"
 
 INDICADORES = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos"}
-DESCRIPCION_INDICADORES = ["Delitos por cada 100 mil habitantes; permite comparar lugares de distinto tamaño.",
-                           "Total de delitos registrados; muestra el volumen."]
-DESCRIPCION_NIVELES_DELITO = ["Categorías generales (por ejemplo, Robo).",
-                              "Más detalle (por ejemplo, Robo de vehículo).",
-                              "Máximo detalle (por ejemplo, con o sin violencia)."]
+# Se muestra solo la descripción de la opción elegida, en la línea de resumen de los ajustes.
+DESCRIPCION_INDICADORES = {
+    "Tasa por 100 mil hab.": "**Tasa por 100 mil hab.:** delitos por cada 100 mil habitantes; permite comparar "
+                             "lugares de distinto tamaño.",
+    "Número de delitos": "**Número de delitos:** total de delitos registrados; muestra el volumen.",
+}
+DESCRIPCION_NIVELES_DELITO = {
+    "Tipo de delito": "**Tipo de delito:** categorías generales (por ejemplo, Robo).",
+    "Subtipo de delito": "**Subtipo de delito:** más detalle (por ejemplo, Robo de vehículo automotor).",
+    "Modalidad": "**Modalidad:** máximo detalle (por ejemplo, con o sin violencia).",
+}
 AYUDA_TASA = ("Delitos por cada 100 mil habitantes: permite comparar lugares de distinto tamaño. "
               "Por ejemplo, 1,500 significa que hubo 15 delitos por cada mil personas.")
 
 
 # ----------------------------------------------------------------------------- estado de los widgets
+
+# Inicio y la Guía no tienen filtros. Si se llega a ellas desde una sección de análisis, Streamlit conserva
+# la barra lateral vacía; esta regla la oculta. En pantallas angostas la barra contiene el menú de secciones
+# (stSidebarNav) y entonces no se oculta.
+_SIN_BARRA_LATERAL = """<style>
+body:not(:has([data-testid="stSidebarNav"])) [data-testid="stSidebar"],
+body:not(:has([data-testid="stSidebarNav"])) [data-testid="stExpandSidebarButton"],
+body:not(:has([data-testid="stSidebarNav"])) [data-testid="stSidebarCollapsedControl"]
+{ display: none !important; }
+</style>"""
+
+
+def ocultar_barra_lateral_vacia() -> None:
+    st.markdown(_SIN_BARRA_LATERAL, unsafe_allow_html=True)
+
 
 def inicial(clave: str, valor) -> None:
     """Valor inicial de un widget (sin pasarlo como `value`, para poder conservarlo entre páginas)."""
@@ -69,11 +90,20 @@ def subtitulo(d: dp.Datos, ctx: dp.Contexto) -> None:
     st.caption(" · ".join(partes))
 
 
-def panel_opciones(titulo: str = "Opciones"):
-    """Recuadro que agrupa los controles de la sección; cada control lleva su explicación debajo."""
+def panel_opciones(titulo: str = "Ajustes"):
+    """Recuadro compacto con los controles de la sección (primero el delito, después las opciones propias).
+
+    Las opciones no llevan una explicación cada una: la línea de resumen (``resumen_ajustes``) explica solo lo
+    elegido, para no presentar toda la información a la vez.
+    """
     caja = st.container(border=True)
     caja.markdown(f"**{titulo}**")
     return caja
+
+
+def resumen_ajustes(*frases: str) -> None:
+    """Una línea, al final del recuadro de ajustes, que explica en palabras sencillas lo elegido."""
+    st.caption(" ".join(f for f in frases if f))
 
 
 def explicar(texto: str, contenedor=st) -> None:
@@ -82,9 +112,8 @@ def explicar(texto: str, contenedor=st) -> None:
 
 
 def nota_lectura(texto: str) -> None:
-    """Recuadro visible que explica cómo interpretar los resultados."""
-    with st.container(border=True):
-        st.markdown("**Lectura de los resultados**\n\n" + texto)
+    """Indicación breve, debajo de la gráfica, de cómo interpretarla."""
+    st.caption(f"**Cómo leer la gráfica.** {texto}")
 
 
 def pedir_estado() -> None:
@@ -101,10 +130,8 @@ def pedir_seleccion(ctx: dp.Contexto) -> None:
 def aviso_metodologia(d: dp.Datos) -> None:
     if d.cambio_metodologia is not None:
         st.caption(
-            f"La línea vertical punteada indica {dp.mes_texto(d.cambio_metodologia)}, fecha a partir de la cual "
-            "el SESNSP utiliza la metodología del Registro Nacional de Incidencia Delictiva (RNID). Los totales "
-            "son comparables; algunos delitos cambiaron de denominación o se desagregaron; en consecuencia, "
-            "pueden observarse variaciones en esa fecha.")
+            f"La línea vertical punteada marca {dp.mes_texto(d.cambio_metodologia)}, inicio de la nueva metodología "
+            "del SESNSP (RNID); algunos delitos cambiaron de nombre o se desagregaron en esa fecha.")
 
 
 def nota_periodo(d: dp.Datos, periodo: str) -> None:
@@ -117,44 +144,37 @@ def nota_periodo(d: dp.Datos, periodo: str) -> None:
 # ----------------------------------------------------------------------------- controles
 
 def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
-    """Recuadro «Delito» de las secciones de análisis: tipo › subtipo › modalidad.
+    """Selección del delito al inicio del recuadro de ajustes: tipo › subtipo › modalidad.
 
-    Solo ofrece las categorías vigentes (las de la metodología más reciente); las de la metodología anterior
+    El subtipo y la modalidad aparecen solo después de elegir un tipo que los tenga (un paso a la vez). Solo
+    se ofrecen las categorías vigentes (las de la metodología más reciente); las de la metodología anterior
     ya están unidas a su equivalente. La elección se conserva al cambiar de sección.
     """
     cat = dp.catalogo_vigente(d)
-    # Un control por renglón y a todo el ancho: los nombres oficiales llegan a 80 caracteres.
-    with panel_opciones("Delito"):
-        tipo = _opcion_delito("Tipo de delito", sorted(cat["tipo"].unique()), "p_delito_tipo", "Todos los delitos")
-        subtipo = modalidad = None
-        del_tipo = cat[cat["tipo"] == tipo]
-        subtipos = sorted(del_tipo["subtipo"].unique())
-        if tipo is None:
-            explicar("Inicialmente, todos los delitos del fuero común. Al elegir un tipo de delito aparecen su "
-                     "subtipo y su modalidad, si los tiene. La elección se conserva al cambiar de sección.")
-        elif len(subtipos) > 1 or subtipos[0] != tipo:
-            subtipo = _opcion_delito("Subtipo", subtipos, f"p_delito_subtipo_{tipo}", "Todos")
-            explicar("Mayor detalle dentro del tipo de delito. «Todos» suma todos sus subtipos.")
-        else:
-            explicar("El tipo de delito elegido no se divide en subtipos.")
-        del_subtipo = del_tipo[del_tipo["subtipo"] == subtipo]
-        modalidades = sorted(del_subtipo["modalidad"].unique())
-        if subtipo is not None and len(modalidades) > 1:
-            modalidad = _opcion_delito("Modalidad", modalidades, f"p_delito_modalidad_{tipo}_{subtipo}", "Todas")
-            explicar("Forma en que se cometió el delito (por ejemplo, con o sin violencia). «Todas» suma todas "
-                     "sus modalidades.")
+    # Un control por renglón y a todo el ancho: los nombres oficiales llegan a 82 caracteres.
+    tipo = _opcion_delito("Delito", sorted(cat["tipo"].unique()), "p_delito_tipo", "Todos los delitos")
+    subtipo = modalidad = None
+    del_tipo = cat[cat["tipo"] == tipo]
+    subtipos = sorted(del_tipo["subtipo"].unique())
+    if tipo is not None and (len(subtipos) > 1 or subtipos[0] != tipo):
+        subtipo = _opcion_delito("Subtipo", subtipos, f"p_delito_subtipo_{tipo}", "Todos los subtipos")
+    del_subtipo = del_tipo[del_tipo["subtipo"] == subtipo]
+    modalidades = sorted(del_subtipo["modalidad"].unique())
+    if subtipo is not None and len(modalidades) > 1:
+        modalidad = _opcion_delito("Modalidad", modalidades, f"p_delito_modalidad_{tipo}_{subtipo}",
+                                   "Todas las modalidades")
 
-        if tipo is None:
-            ids, nombre = None, "Todos los delitos"
-        elif subtipo is None:
-            ids, nombre = dp.ids_delito(d, tipo), tipo
-        elif modalidad is None:
-            ids, nombre = dp.ids_delito(d, tipo, subtipo), subtipo
-        else:
-            ids, nombre = dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
-        if dp.solo_desde_cambio(d, ids):
-            st.info(f"**{nombre}** se registra a partir de {dp.mes_texto(d.cambio_metodologia)}, con la "
-                    "metodología RNID del SESNSP; no existen cifras de periodos anteriores.", icon=":material/info:")
+    if tipo is None:
+        ids, nombre = None, "Todos los delitos"
+    elif subtipo is None:
+        ids, nombre = dp.ids_delito(d, tipo), tipo
+    elif modalidad is None:
+        ids, nombre = dp.ids_delito(d, tipo, subtipo), subtipo
+    else:
+        ids, nombre = dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
+    if dp.solo_desde_cambio(d, ids):
+        st.info(f"**{nombre}** se registra a partir de {dp.mes_texto(d.cambio_metodologia)}, con la "
+                "metodología RNID del SESNSP; no existen cifras de periodos anteriores.", icon=":material/info:")
     return replace(ctx, ids=ids, delito=nombre)
 
 
@@ -166,10 +186,7 @@ def _opcion_delito(etiqueta: str, opciones: list, clave: str, todos: str):
 
 def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> str:
     inicial(clave, inicial_)
-    periodo = contenedor.radio("Agrupar por", list(dp.PERIODOS), key=clave, horizontal=True)
-    explicar("Suma los delitos de cada mes, trimestre, semestre o año. La vista mensual muestra más detalle; "
-             "la anual deja ver mejor la tendencia.", contenedor)
-    return periodo
+    return contenedor.radio("Agrupar por", list(dp.PERIODOS), key=clave, horizontal=True)
 
 
 # ----------------------------------------------------------------------------- cifras clave

@@ -13,15 +13,15 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 - **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
 - **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
-- **Filtro de delitos.** Tipo, subtipo y modalidad, en un recuadro al inicio de cada sección de análisis; la elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
+- **Filtro de delitos.** Tipo, subtipo y modalidad, al inicio del recuadro **Ajustes** de cada sección de análisis; el subtipo y la modalidad aparecen solo después de elegir el tipo. La elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
-- **Explicaciones visibles.** Cada sección describe al inicio su contenido y su utilidad; cada opción tiene debajo una descripción breve, y cada gráfica, un recuadro de lectura de los resultados. Las tablas se descargan en formato CSV.
-- **Actualización automática.** El SESNSP publica cifras nuevas cada mes; la aplicación verifica, como máximo cada 6 horas y mientras recibe visitas, si hay datos nuevos y los descarga sin intervención (detalle en la [metodología](docs/metodologia.md#2-fuentes)).
+- **Diseño paso a paso.** Cada sección de análisis sigue el mismo orden: una frase sobre lo que muestra, un recuadro **Ajustes** compacto con una línea que explica solo lo elegido, el resultado y una indicación breve de cómo leerlo. Sin ventanas ocultas: toda la información está a la vista, pero no toda a la vez. Las tablas se descargan en formato CSV.
+- **Actualización automática.** El SESNSP publica cifras nuevas cada mes; una tarea diaria de GitHub Actions y la propia aplicación (como máximo cada 6 horas, mientras recibe visitas) verifican si hay datos nuevos y los descargan sin intervención (detalle en la [metodología](docs/metodologia.md#2-fuentes)).
 
 ## Secciones de la aplicación
 
-Los filtros de la barra lateral izquierda (nivel de análisis y lugares) se aplican a las secciones de análisis; el delito se elige en el recuadro **Delito** al inicio de cada una. El menú superior cambia de sección.
+El menú superior cambia de sección. La barra lateral izquierda (nivel de análisis y lugares) aparece solo en las cuatro secciones de análisis, que son las que la usan; *Inicio* y *Guía y metodología* se muestran sin ella. El delito y las opciones de cada sección se eligen en su recuadro **Ajustes**.
 
 | Sección | Contenido |
 |---|---|

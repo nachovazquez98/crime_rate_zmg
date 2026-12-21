@@ -4,10 +4,13 @@ Se ejecuta desde ``app.py`` en la raíz del proyecto (``streamlit run app.py``).
 """
 import streamlit as st
 
+from incidencia import componentes as ui
 from incidencia import descarga as dx
 from incidencia import procesamiento as dp
-from incidencia.barra_lateral import barra_lateral, conservar_widgets, info_datos
+from incidencia.barra_lateral import barra_lateral, conservar_widgets
 from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio
+
+SECCIONES_ANALISIS = ("comparar", "evolucion", "delitos", "alza")
 
 
 def main() -> None:
@@ -43,6 +46,10 @@ def main() -> None:
                         url_path="guia"),
     }
     navegacion = st.navigation(list(paginas.values()), position="top")
-    contexto["ctx"] = barra_lateral(d)
-    info_datos(d)
+    # Solo las secciones de análisis usan los filtros; Inicio y la Guía se muestran sin barra lateral.
+    analisis = navegacion.url_path in {paginas[clave].url_path for clave in SECCIONES_ANALISIS}
+    if analisis:
+        contexto["ctx"] = barra_lateral(d)
     navegacion.run()
+    if not analisis:
+        ui.ocultar_barra_lateral_vacia()

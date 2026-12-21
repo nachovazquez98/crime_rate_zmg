@@ -6,7 +6,8 @@ from streamlit.testing.v1 import AppTest
 from conftest import RAIZ
 from incidencia.barra_lateral import SIN_METROPOLI
 
-PAGINAS = ["inicio", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza", "guia"]
+# Inicio y la Guía van primero para que cada recorrido termine en una sección con barra lateral.
+PAGINAS = ["inicio", "guia", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
 _hash = getattr(modulo_pagina, "calc_hash", None) or modulo_pagina.calc_md5
 
 
@@ -32,7 +33,7 @@ def app(datos):
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=120)
     at.run()
     sin_errores(at, "primer run")
-    return at
+    return ir(at, "comparar")  # la barra lateral solo aparece en las secciones de análisis
 
 
 def test_estados_es_el_nivel_inicial(app):
@@ -149,7 +150,7 @@ ANALISIS = ["comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
 
 def test_el_delito_se_elige_en_las_secciones_de_analisis(app):
     claves = lambda at: [s.key for s in at.selectbox if s.key and s.key.startswith("p_delito")]  # noqa: E731
-    assert not claves(app), "Inicio no usa el filtro de delito"
+    assert not claves(ir(app, "inicio")), "Inicio no usa el filtro de delito"
     assert not [s for s in app.sidebar.selectbox if s.key and s.key.startswith("p_delito")]
     for url in ANALISIS:
         assert "p_delito_tipo" in claves(ir(app, url)), url
@@ -163,7 +164,8 @@ def test_el_filtro_solo_ofrece_categorias_vigentes(app):
     assert "Violación simple" not in opciones, "ahora es subtipo de Violación"
     assert not [o for o in opciones if "(" in o]
     app.selectbox(key="p_delito_tipo").set_value("Extorsión").run()
-    assert app.selectbox(key="p_delito_subtipo_Extorsión").options == ["Todos", "Extorsión por otros medios",
+    assert app.selectbox(key="p_delito_subtipo_Extorsión").options == ["Todos los subtipos",
+                                                                       "Extorsión por otros medios",
                                                                        "Extorsión presencial"]
     ir(app, "tipos-de-delito")
     sin_errores(app, "Extorsión › tipos de delito")
@@ -230,7 +232,51 @@ def test_actualizacion_automatica_fallida_no_interrumpe_la_app(datos, monkeypatc
     at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=120).run()
     sin_errores(at, "actualización fallida")
     assert not at.error, [e.value for e in at.error]
-    assert at.sidebar.radio(key="nivel").value == "Estados", "la app debe seguir con los datos que tiene"
     estado = next(b.label for b in at.main.children.values() if b.type == "status")
     assert estado.startswith("No fue posible obtener la publicación más reciente del SESNSP"), estado
+    assert "Panorama nacional" in [h.value for h in at.header], "la app debe seguir con los datos que tiene"
+    assert ir(at, "comparar").sidebar.radio(key="nivel").value == "Estados"
     assert dx.datos_disponibles()
+
+
+def test_la_barra_lateral_solo_aparece_en_las_secciones_de_analisis(app):
+    for url in ["inicio", "guia"]:
+        ir(app, url)
+        sin_errores(app, url)
+        assert not app.sidebar.children, f"{url} no usa los filtros de la barra lateral"
+    for url in ANALISIS:
+        assert ir(app, url).sidebar.radio(key="nivel").value == "Estados", url
+        assert not [b for b in app.sidebar.button if b.key == "buscar_actualizacion"], url
+    assert [b for b in ir(app, "guia").button if b.key == "buscar_actualizacion"], "el botón va en la Guía"
+
+
+def test_la_seleccion_se_conserva_al_pasar_por_inicio_y_guia(app):
+    app.sidebar.radio(key="nivel").set_value("Municipios").run()
+    app.sidebar.selectbox(key="mun_estado").set_value(14).run()
+    app.sidebar.selectbox(key="mun_metro_14").set_value("Puerto Vallarta").run()
+    app.sidebar.selectbox(key="mun_metro_14").set_value("Guadalajara").run()
+    app.sidebar.multiselect(key="sel_mun_14_Guadalajara").set_value(["Zapopan", "Tonalá"]).run()
+    for url in ["inicio", "guia", "evolucion"]:
+        ir(app, url)
+        sin_errores(app, url)
+    assert app.sidebar.radio(key="nivel").value == "Municipios"
+    assert app.sidebar.selectbox(key="mun_estado").value == 14
+    assert app.sidebar.selectbox(key="mun_metro_14").value == "Guadalajara"
+    assert app.sidebar.multiselect(key="sel_mun_14_Guadalajara").value == ["Zapopan", "Tonalá"]
+
+    app.sidebar.radio(key="nivel").set_value("Zonas metropolitanas").run()
+    app.sidebar.radio(key="metro_tipo").set_value("Zona metropolitana").run()
+    app.sidebar.selectbox(key="metro_estado").set_value(14).run()
+    ir(app, "inicio")
+    ir(app, "comparar")
+    assert app.sidebar.radio(key="metro_tipo").value == "Zona metropolitana"
+    assert app.sidebar.selectbox(key="metro_estado").value == 14
+
+
+def test_estado_sin_elegir_se_conserva_al_pasar_por_inicio(app):
+    app.sidebar.radio(key="nivel").set_value("Municipios").run()
+    ir(app, "inicio")
+    ir(app, "comparar")
+    sin_errores(app, "municipios sin estado")
+    assert app.sidebar.selectbox(key="mun_estado").value is None
+    assert any("Seleccione un estado en la barra lateral" in i.value for i in app.info)

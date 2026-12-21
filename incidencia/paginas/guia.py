@@ -148,19 +148,19 @@ def pagina(d: dp.Datos) -> None:
     st.subheader("Actualización de los datos")
     st.markdown(
         "- El SESNSP publica cifras nuevas una vez al mes.\n"
-        f"- La aplicación consulta la página del SESNSP con una frecuencia máxima de una vez cada "
-        f"{dp.HORAS_ENTRE_REVISIONES} horas. La consulta se realiza durante el uso de la aplicación; no existe un "
-        "proceso en segundo plano.\n"
-        "- Si hay archivos nuevos, la aplicación los descarga y procesa automáticamente (alrededor de 30 "
-        "segundos) y muestra el avance en pantalla. Si no hay cambios, continúa con los "
-        "datos actuales.\n"
+        "- Cada día, una tarea automática del repositorio del proyecto consulta la página del SESNSP. Cuando hay "
+        "un mes nuevo, lo descarga, lo procesa y actualiza la copia de los datos que utiliza la aplicación.\n"
+        "- Mientras se utiliza, la aplicación también consulta la página del SESNSP, como máximo una vez cada "
+        f"{dp.HORAS_ENTRE_REVISIONES} horas. Si hay archivos nuevos, los descarga y procesa automáticamente "
+        "(alrededor de 30 segundos) y muestra el avance en pantalla; si no hay cambios, continúa con los datos "
+        "actuales.\n"
         "- Si la descarga falla, se conservan los datos anteriores.\n"
-        "- Al reiniciarse la aplicación en el servidor, se obtiene la copia de los datos procesados que se publica "
-        "diariamente en el repositorio del proyecto y después se consulta al SESNSP. Si la consulta falla, la "
-        "aplicación trabaja con esa copia.\n"
-        "- El botón **Buscar actualización** de la barra lateral realiza la consulta en cualquier momento.\n"
+        "- Al reiniciarse la aplicación en el servidor, se obtiene la copia de los datos procesados y después se "
+        "consulta al SESNSP. Si la consulta falla, la aplicación trabaja con esa copia.\n"
+        "- El botón **Buscar actualización**, debajo de esta lista, realiza la consulta en cualquier momento.\n"
         f"- **Estado actual:** datos hasta {dp.mes_texto(d.fechas[-1])}; última descarga el "
         f"{d.meta.get('descargado', '').replace('T', ' a las ')}.")
+    _buscar_actualizacion()
 
     st.header("Criterios y limitaciones")
     principales = ", ".join(f"{estado} ({pct:.1f} %)" for estado, pct in d.excluidos.head(3).items() if pct > 0)
@@ -204,3 +204,19 @@ def pagina(d: dp.Datos) -> None:
     st.markdown("La aplicación se encuentra en desarrollo y mejora continua. Para dudas, comentarios o "
                 "sugerencias, escriba a ignacio.vperez@alumnos.udg.mx. El código fuente está disponible en "
                 "[GitHub](https://github.com/nachovazquez98/crime_rate_zmg).")
+
+
+def _buscar_actualizacion() -> None:
+    """Consulta al SESNSP en este momento y, si hay datos nuevos, los descarga."""
+    if st.button("Buscar actualización", key="buscar_actualizacion", icon=":material/refresh:"):
+        try:
+            with st.spinner("Consultando el sitio del SESNSP…"):
+                hay_nuevo, _ = dx.revisar_actualizacion()
+        except Exception as error:  # noqa: BLE001 - sin internet, página caída, etc.: se avisa al usuario
+            st.error(f"No fue posible consultar el SESNSP: {error}")
+            return
+        if hay_nuevo:
+            if dp.descargar_desde_app():
+                st.rerun()
+        else:
+            st.success("Los datos están actualizados.")

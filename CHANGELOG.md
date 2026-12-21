@@ -2,6 +2,17 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.5.0] - 2026-12-20
+
+### Cambiado
+
+- La barra lateral aparece solo en las cuatro secciones de análisis, que son las que usan sus filtros. *Inicio* y *Guía y metodología* se muestran sin ella, a todo el ancho (en pantallas angostas, la barra conserva el menú de secciones). Lo elegido en la barra se conserva al pasar por esas dos secciones.
+- El botón **Buscar actualización** pasa de la barra lateral a *Guía y metodología*, en el apartado *Actualización de los datos*.
+- Diseño paso a paso en las secciones de análisis: una frase sobre lo que muestra cada sección; un solo recuadro **Ajustes** con el delito y las opciones en horizontal; una línea que explica solo lo elegido (en lugar de una explicación bajo cada opción); el resultado de inmediato, y una indicación breve de cómo leerlo. El resultado aparece en la primera pantalla.
+- *Evolución en el tiempo*: cada tipo de análisis muestra solo sus propios controles.
+- *Inicio*: presentación en una frase, panorama nacional, acceso directo a cada sección y uso en tres pasos; los conceptos quedan en *Guía y metodología*.
+- Barra lateral con menos texto: solo se describe la opción elegida.
+
 ## [2.4.0] - 2026-12-18
 
 ### Añadido

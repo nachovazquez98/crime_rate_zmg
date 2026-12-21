@@ -20,7 +20,7 @@ flowchart LR
 1. `descarga.py` encuentra los archivos vigentes del SESNSP, los descarga, los convierte a formato largo y guarda los resultados en `data/`. También descarga la población de CONAPO cuando no existe o cuando se fuerza la descarga.
 2. `procesamiento.cargar_datos` lee `data/`, excluye los registros sin municipio especificado, interpola la población mensual y carga el catálogo de metrópolis. El resultado (`Datos`) se guarda en caché con `st.cache_resource` y se renueva cuando cambia la marca de descarga.
 3. `barra_lateral.barra_lateral` construye un `Contexto` con el nivel de análisis, las unidades, la referencia y la selección.
-4. Cada página recibe `Datos` y `Contexto` y usa las funciones de `procesamiento` y `componentes`. Las secciones de análisis llaman primero a `componentes.filtro_delito`, que muestra el recuadro **Delito** y devuelve el `Contexto` con el filtro de delito (`ids`, `delito`). Sus claves empiezan con `p_`, por lo que la elección se conserva al cambiar de sección.
+4. Cada página recibe `Datos` y `Contexto` y usa las funciones de `procesamiento` y `componentes`. Las secciones de análisis abren el recuadro **Ajustes** (`componentes.panel_opciones`) y llaman primero a `componentes.filtro_delito`, que muestra el selector de delito (el subtipo y la modalidad solo aparecen después de elegir el tipo) y devuelve el `Contexto` con el filtro de delito (`ids`, `delito`). Las opciones no llevan una explicación cada una: `componentes.resumen_ajustes` escribe al final del recuadro una línea que explica solo lo elegido. Sus claves empiezan con `p_`, por lo que la elección se conserva al cambiar de sección.
 
 ## Módulos
 
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | `app.py` (raíz) | Configura la página de Streamlit y llama a `incidencia.app.main` |
 | `incidencia/app.py` | Descarga inicial, actualización automática, carga de datos y navegación con menú superior (`st.navigation(position="top")`) |
-| `incidencia/barra_lateral.py` | Controles de la barra lateral y botón de actualización |
+| `incidencia/barra_lateral.py` | Controles de la barra lateral (solo en las secciones de análisis) y conservación de lo elegido al pasar por *Inicio* o la *Guía* |
 | `incidencia/descarga.py` | Descarga, lectura (incluido Deflate64), validación y guardado atómico; línea de comandos (`python -m incidencia`) |
 | `incidencia/procesamiento.py` | Clases `Datos`, `Unidad` y `Contexto`; series, tasas, rankings, composición y tendencias |
 | `incidencia/componentes.py` | Gráficas (Altair y Matplotlib), métricas, selectores, encabezados de sección, panel de opciones, explicaciones visibles y tablas descargables |

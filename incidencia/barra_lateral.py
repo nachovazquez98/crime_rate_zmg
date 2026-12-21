@@ -1,13 +1,13 @@
 """Barra lateral: qué se compara (estados, metrópolis o municipios) y la selección de lugares.
 
-El delito se elige dentro de cada sección de análisis (componentes.filtro_delito).
+Solo se muestra en las secciones de análisis, que son las que usan estos filtros. El delito se elige dentro
+de cada sección (componentes.filtro_delito).
 """
 from typing import Optional
 
 import streamlit as st
 
 from incidencia import componentes as ui
-from incidencia import descarga as dx
 from incidencia import procesamiento as dp
 
 NIVELES = {
@@ -17,26 +17,31 @@ NIVELES = {
 }
 SIN_METROPOLI = "Ninguna (todo el estado)"
 TIPOS_METROPOLI = ["Todas", "Zona metropolitana", "Metrópoli municipal", "Zona conurbada"]
-DESCRIPCION_TIPOS = ["Las 92 metrópolis.",
-                     "Varios municipios integrados con 200 mil habitantes o más.",
-                     "Un solo municipio de 300 mil habitantes o más.",
-                     "Municipios alrededor de una ciudad de 50 mil a 100 mil habitantes."]
+# Solo se muestra la descripción del tipo elegido.
+DESCRIPCION_TIPOS = {"Todas": "Las 92 metrópolis oficiales.",
+                     "Zona metropolitana": "Varios municipios integrados, con 200 mil habitantes o más.",
+                     "Metrópoli municipal": "Un solo municipio de 300 mil habitantes o más.",
+                     "Zona conurbada": "Municipios alrededor de una ciudad de 50 mil a 100 mil habitantes."}
+
+
+# Controles con valor (no botones) de la barra lateral; sus valores se conservan aunque se visite una
+# sección sin barra lateral (Inicio, Guía).
+_CLAVES_BARRA = ("nivel", "metro_tipo", "metro_estado", "mun_estado")
+_PREFIJOS_CONSERVADOS = ("p_", "sel_", "mun_metro_")
 
 
 def conservar_widgets() -> None:
-    """Conserva lo elegido en cada página al cambiar de página (Streamlit lo borraría)."""
+    """Conserva lo elegido al cambiar de página: Streamlit borra el valor de un control que no se dibuja."""
     for clave in list(st.session_state.keys()):
-        if isinstance(clave, str) and clave.startswith("p_"):
+        if isinstance(clave, str) and (clave.startswith(_PREFIJOS_CONSERVADOS) or clave in _CLAVES_BARRA):
             st.session_state[clave] = st.session_state[clave]
 
 
 def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     sb = st.sidebar
-    sb.markdown("**Filtros del análisis**")
-    sb.caption("Se aplican a las secciones de análisis del menú superior. El delito se elige dentro de cada "
-               "sección.")
+    sb.markdown("**Lugares que se analizan**")
+    sb.caption("Se aplican a las cuatro secciones de análisis.")
     sb.subheader("1. Nivel de análisis")
-    sb.caption("Tipo de lugar que se compara.")
     ui.inicial("nivel", "Estados")
     nivel = sb.radio("Nivel de análisis", list(NIVELES), captions=list(NIVELES.values()), key="nivel",
                      label_visibility="collapsed")
@@ -49,11 +54,11 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
 
     elif nivel == "Zonas metropolitanas":
         ui.inicial("metro_tipo", "Todas")
-        tipo = sb.radio("Tipo de metrópoli", TIPOS_METROPOLI, key="metro_tipo", captions=DESCRIPCION_TIPOS)
+        tipo = sb.radio("Tipo de metrópoli", TIPOS_METROPOLI, key="metro_tipo")
+        sb.caption(DESCRIPCION_TIPOS[tipo])
         ui.inicial("metro_estado", 0)
-        cve = sb.selectbox("Entidad", [0, *estados.index], key="metro_estado",
-                           format_func=lambda c: "Todas las entidades" if c == 0 else estados[c])
-        sb.caption("Muestra solo las metrópolis con municipios en el estado elegido.")
+        cve = sb.selectbox("Estado", [0, *estados.index], key="metro_estado",
+                           format_func=lambda c: "Todos los estados" if c == 0 else estados[c])
         unidades = dp.unidades_metropolis(d, None if tipo == "Todas" else tipo, cve or None)
         referencia = nacional
         plural, singular, clave = "zonas metropolitanas", "zona metropolitana", f"metro_{tipo}_{cve}"
@@ -80,8 +85,7 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
     sb.subheader("2. Lugares para las gráficas")
     los, elegidos = dp.genero(nivel, "los", "las"), dp.genero(nivel, "elegidos", "elegidas")
     todos = dp.genero(nivel, "todos", "todas")
-    sb.caption(f"{los.capitalize()} {plural} {elegidos} aparecen en las gráficas de Evolución, Tipos de delito y "
-               f"Delitos al alza. La sección Comparar lugares muestra siempre {todos} y resalta {los} {elegidos}.")
+    sb.caption(f"Aparecen en las gráficas. *Comparar lugares* muestra {todos} y resalta {los} {elegidos}.")
     nombres = [u.nombre for u in unidades]
     por_poblacion = dp.poblacion_reciente(d, unidades).sort_values(ascending=False).index.tolist()
     clave_sel = f"sel_{clave}"
@@ -94,8 +98,6 @@ def barra_lateral(d: dp.Datos) -> Optional[dp.Contexto]:
                    help=f"Seleccionar {los} 10 {plural} con más población")
     botones.button("Ninguno", on_click=ui.poner, args=(clave_sel, []), key=f"ninguno_{clave}",
                    help="Quitar la selección")
-    sb.caption(f"**Todos:** {los} {len(nombres)} {plural} · **Top 10:** {los} 10 con más población · **Ninguno:** "
-               f"vacía la lista.")
     sb.caption(f"Referencia de comparación: **{referencia.nombre}** ({ui.LINEA_REFERENCIA} en las gráficas).")
     return dp.Contexto(nivel, plural, singular, titulo, referencia, unidades, tuple(st.session_state[clave_sel]),
                        clave=clave)
@@ -123,40 +125,19 @@ def _zona_metropolitana(d: dp.Datos, cve: int, estado: str) -> tuple:
         st.session_state[clave] = opciones[0]  # la metrópoli más poblada del estado
     elegida = sb.selectbox("Zona metropolitana", opciones, key=clave)
     if elegida == SIN_METROPOLI:
-        sb.caption(f"Se comparan los municipios con el total de {estado}. Inicialmente se elige la metrópoli más "
-                   "poblada del estado.")
+        sb.caption(f"Se comparan los municipios con el total de {estado}.")
         return None, total_estado
     metro = metros[elegida]
     n = len(metro.cves)
-    texto = (f"**{elegida}:** {metro.tipo.lower()} de {n} municipio{'s' if n > 1 else ''}. Inicialmente se elige la "
-             "metrópoli más poblada del estado. ")
+    texto = f"**{elegida}:** {metro.tipo.lower()} de {n} municipio{'s' if n > 1 else ''}. "
     if n == 1:
         # Con un solo municipio, el total de la metrópoli sería igual al municipio.
         sb.caption(texto + f"Al tener un solo municipio, la referencia es el total de {estado}.")
         return metro, total_estado
-    texto += f"Sus municipios quedan seleccionados y el total de la {metro.tipo.lower()} es la referencia."
+    texto += "Sus municipios quedan seleccionados y su total es la referencia."
     otros = [e for e in metro.entidad.split(", ") if e != estado]
     if otros:
-        texto += f" Esta metrópoli incluye además municipios de {_enumerar(otros)}, que se suman a su total."
+        texto += f" Incluye además municipios de {_enumerar(otros)}."
     sb.caption(texto)
     return metro, dp.unidad_metropoli(d, elegida)
 
-
-def info_datos(d: dp.Datos) -> None:
-    sb = st.sidebar
-    sb.divider()
-    sb.caption(f"Fuentes: SESNSP (datos hasta **{dp.mes_texto(d.fechas[-1])}**) y CONAPO. Última descarga: "
-               f"{d.meta.get('descargado', '')[:10]}. La aplicación verifica cada "
-               f"{dp.HORAS_ENTRE_REVISIONES} horas si hay datos nuevos y los descarga automáticamente.")
-    if sb.button("Buscar actualización", key="buscar_actualizacion", icon=":material/refresh:"):
-        try:
-            with sb, st.spinner("Consultando el sitio del SESNSP…"):
-                hay_nuevo, _ = dx.revisar_actualizacion()
-        except Exception as error:  # noqa: BLE001 - sin internet, página caída, etc.: se avisa al usuario
-            sb.error(f"No fue posible consultar el SESNSP: {error}")
-            return
-        if hay_nuevo:
-            if dp.descargar_desde_app():
-                st.rerun()
-        else:
-            sb.success("Los datos están actualizados.")

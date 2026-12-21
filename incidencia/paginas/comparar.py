@@ -6,9 +6,13 @@ from incidencia import componentes as ui
 from incidencia import procesamiento as dp
 
 ORDEN = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos", "Cambio % respecto al año anterior": "cambio_pct"}
-DESCRIPCION_ORDEN = ["Delitos por cada 100 mil habitantes. Es la forma justa de comparar lugares de distinto tamaño.",
-                     "Total de delitos registrados. Los lugares más poblados suelen quedar arriba.",
-                     "Aumento o disminución frente a los mismos meses del año anterior."]
+DESCRIPCION_ORDEN = {
+    "Tasa por 100 mil hab.": "**Tasa por 100 mil hab.:** delitos por cada 100 mil habitantes; es la forma adecuada "
+                             "de comparar lugares de distinto tamaño.",
+    "Número de delitos": "**Número de delitos:** total registrado; los lugares más poblados suelen quedar arriba.",
+    "Cambio % respecto al año anterior": "**Cambio %:** aumento o disminución frente a los mismos meses del año "
+                                         "anterior.",
+}
 FORMATOS = {"tasa": ",.0f", "delitos": ",.0f", "cambio_pct": "+,.1f"}
 MAXIMO_GRAFICA = 40
 
@@ -17,32 +21,35 @@ def pagina(d: dp.Datos, ctx) -> None:
     plural = ctx.plural if ctx else "lugares"
     ui.encabezado(
         "Comparar lugares",
-        f"Esta sección ordena **{ctx.g('todos los', 'todas las') if ctx else 'todos los'} {plural}** de mayor a "
-        "menor según el indicador elegido. Permite identificar los lugares con más y menos delitos y determinar "
-        "la posición de cada uno respecto a la referencia (el total nacional, estatal o metropolitano).")
+        f"Ordena {ctx.g('todos los', 'todas las') if ctx else 'todos los'} {plural} de mayor a menor y muestra "
+        "la posición de cada uno respecto a la referencia.")
     if ctx is None:
         ui.pedir_estado()
         return
     ui.subtitulo(d, ctx)
-    ctx = ui.filtro_delito(d, ctx)
 
     with ui.panel_opciones():
-        c1, c2, c3 = st.columns([1.1, 1.8, 1.1])
+        ctx = ui.filtro_delito(d, ctx)
+        municipal = ctx.nivel != "Estados"
+        columnas = st.columns([1, 2.4, 1.2] if municipal else [1, 3.6])
+        c1, c2 = columnas[:2]
         opciones = dp.opciones_ventana(d)
         ui.inicial("p_comp_ventana", dp.ULTIMOS_12)
         if st.session_state["p_comp_ventana"] not in opciones:
             st.session_state["p_comp_ventana"] = dp.ULTIMOS_12
         opcion = c1.selectbox("Periodo", opciones, key="p_comp_ventana")
-        ui.explicar("Los 12 meses más recientes o un año completo.", c1)
         ui.inicial("p_comp_orden", "Tasa por 100 mil hab.")
-        orden = c2.radio("Ordenar por", list(ORDEN), key="p_comp_orden", captions=DESCRIPCION_ORDEN)
+        orden = c2.radio("Ordenar por", list(ORDEN), key="p_comp_orden", horizontal=True)
         minimo = 0
-        if ctx.nivel != "Estados":
+        if municipal:
             ui.inicial("p_comp_minimo", 0)
-            minimo = c3.select_slider("Población mínima", [0, 10_000, 50_000, 100_000, 500_000, 1_000_000],
+            minimo = columnas[2].select_slider("Población mínima", [0, 10_000, 50_000, 100_000, 500_000, 1_000_000],
                                       key="p_comp_minimo", format_func=lambda v: f"{v:,}")
-            ui.explicar("Oculta los lugares con menos habitantes. En lugares muy pequeños, un número reducido de "
-                        "delitos produce tasas muy altas.", c3)
+        ui.resumen_ajustes(
+            DESCRIPCION_ORDEN[orden],
+            (f"Se omiten {ctx.g('los', 'las')} {ctx.plural} con menos de {minimo:,} habitantes." if minimo else
+             "La población mínima permite omitir lugares muy pequeños, donde pocos delitos producen tasas muy "
+             "altas.") if municipal else "")
 
     columna = ORDEN[orden]
     tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
@@ -66,18 +73,15 @@ def pagina(d: dp.Datos, ctx) -> None:
         etiqueta = f"Mostrar {ctx.g('los', 'las')} {len(tabla)} {ctx.plural} en la gráfica"
         if not st.toggle(etiqueta, key="p_comp_todos"):
             mostrar = tabla.head(MAXIMO_GRAFICA)
-            ui.explicar(f"Por legibilidad, la gráfica muestra {ctx.g('los primeros', 'las primeras')} "
-                        f"{MAXIMO_GRAFICA}; la tabla de abajo {ctx.g('incluye todos', 'incluye todas')}. Active el "
-                        f"interruptor para {ctx.g('verlos todos', 'verlas todas')} en la gráfica.")
+            ui.explicar(f"La gráfica muestra {ctx.g('los primeros', 'las primeras')} {MAXIMO_GRAFICA}; la tabla "
+                        f"completa está al final de la página.")
     ui.barras_ranking(mostrar, columna, orden, ctx.seleccion, (ctx.referencia.nombre, referencia[columna]),
                       FORMATOS[columna])
     ui.nota_lectura(
-        f"- Cada barra es {ctx.g('un', 'una')} {ctx.singular}. La **{ui.LINEA_REFERENCIA}** es el valor de "
-        f"**{ctx.referencia.nombre}**: "
-        "las barras que la rebasan están por encima de la referencia.\n"
-        + ("- Rojo indica que los delitos aumentaron; verde, que disminuyeron.\n" if columna == "cambio_pct" else
-           "- Las barras en azul intenso son los lugares elegidos en la barra lateral; las claras, el resto.\n")
-        + "- Al colocar el cursor sobre una barra se muestra su valor exacto.")
+        f"Cada barra es {ctx.g('un', 'una')} {ctx.singular}; la {ui.LINEA_REFERENCIA} es "
+        f"{ctx.referencia.nombre}, y las barras que la rebasan están por encima de la referencia. "
+        + ("Rojo indica que los delitos aumentaron; verde, que disminuyeron." if columna == "cambio_pct" else
+           "En azul intenso, los lugares elegidos en la barra lateral."))
     if columna == "cambio_pct" and d.cambio_metodologia is not None and ctx.ids is not None:
         st.caption("Si el periodo incluye enero de 2026, algunas variaciones pueden deberse a la nueva "
                    "metodología del SESNSP y no a un cambio real.")
@@ -115,9 +119,8 @@ def _tabla(tabla: pd.DataFrame, referencia: pd.Series, ctx, d: dp.Datos) -> None
     vista[["poblacion", "delitos"]] = vista[["poblacion", "delitos"]].round()
     maximo = float(vista["tasa"].max()) if vista["tasa"].notna().any() else 1.0
     st.subheader("Tabla completa")
-    ui.explicar("**Población:** promedio del periodo · **Delitos:** suma del periodo · **Tasa:** delitos por cada "
-                "100 mil habitantes · **Cambio %:** respecto al mismo periodo del año anterior. Al hacer clic en el "
-                "encabezado de una columna, la tabla se ordena por esa columna.")
+    ui.explicar("**Población:** promedio del periodo · **Cambio %:** respecto al mismo periodo del año anterior. "
+                "Al hacer clic en el encabezado de una columna, la tabla se ordena por esa columna.")
     st.dataframe(
         vista, hide_index=True,
         column_config={
