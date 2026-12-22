@@ -45,7 +45,7 @@ Las pruebas usan datos sintéticos y no requieren internet. GitHub Actions las e
 
 ## Proceso
 
-1. Cree una rama a partir de `main`.
+1. Actualice su copia local (`git pull`) y cree una rama a partir de `main`. El flujo «Datos» agrega a `main` un commit con cada publicación del SESNSP (archivo `docs/actualizaciones.md`), por lo que `main` puede tener cambios que no se hicieron a mano.
 2. Haga cambios pequeños y enfocados, con mensajes de commit descriptivos.
 3. Abra un *pull request* que explique el cambio y cómo se verificó.
 4. Registre los cambios visibles para los usuarios en [CHANGELOG.md](CHANGELOG.md).

@@ -2,6 +2,17 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.8.1] - 2026-12-22
+
+### Añadido
+
+- Registro de actualizaciones de los datos ([docs/actualizaciones.md](docs/actualizaciones.md)): fecha de procesamiento, periodo con datos y archivos del SESNSP de cada publicación incorporada, de la más reciente a la más antigua.
+- Opción `python -m incidencia --registrar ARCHIVO`, que agrega al registro la publicación de los datos actuales si aún no aparece.
+
+### Cambiado
+
+- El flujo *Datos* agrega una fila al registro con cada publicación nueva del SESNSP y la sube a `main`. Estos commits mensuales mantienen la actividad del repositorio, por lo que GitHub ya no desactiva el flujo programado tras 60 días sin cambios.
+
 ## [2.8.0] - 2026-12-21
 
 ### Añadido

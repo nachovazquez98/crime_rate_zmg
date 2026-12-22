@@ -32,6 +32,8 @@ Uso desde la terminal (en la raíz del proyecto):
     python -m incidencia --local Municipal-Delitos-2015-2025.zip RNID-Delitos_Municipal-2026.zip
                                       usa archivos del SESNSP ya descargados
     python -m incidencia --metropolis vuelve a generar el catálogo de metrópolis
+    python -m incidencia --registrar docs/actualizaciones.md
+                                      agrega la publicación de los datos actuales al registro
 """
 from __future__ import annotations
 
@@ -590,6 +592,43 @@ def marca_datos() -> str:
     return leer_metadata().get("descargado", "")
 
 
+# ----------------------------------------------------------------------------- registro de actualizaciones
+
+ENCABEZADO_REGISTRO = (
+    "# Actualizaciones de los datos\n\n"
+    "Publicaciones del SESNSP incorporadas a la copia de los datos que utiliza la aplicación (release `datos` "
+    "del repositorio). El flujo `.github/workflows/datos.yml` agrega una fila cada vez que procesa archivos "
+    "nuevos; la más reciente aparece primero. Este archivo se genera automáticamente.\n\n"
+    "| Fecha de procesamiento | Periodo con datos | Archivos del SESNSP |\n"
+)
+_SEPARADOR_REGISTRO = "|---|---|---|\n"
+
+
+def _mes_registro(fecha: str) -> str:
+    return f"{MESES[int(fecha[5:7]) - 1].lower()} {fecha[:4]}"
+
+
+def registrar_actualizacion(ruta: Path, meta: Optional[dict] = None) -> bool:
+    """Agrega al registro `ruta` (Markdown) la publicación que contienen los datos, si aún no aparece.
+
+    Cada publicación se identifica por los nombres de sus archivos; la fila nueva queda al principio de la
+    tabla. Regresa True si el registro cambió.
+    """
+    meta = leer_metadata() if meta is None else meta
+    ruta = Path(ruta)
+    texto = ruta.read_text(encoding="utf-8") if ruta.exists() else ENCABEZADO_REGISTRO + _SEPARADOR_REGISTRO
+    if _SEPARADOR_REGISTRO not in texto:
+        raise ErrorDatos(f"{ruta} no contiene la tabla del registro de actualizaciones.")
+    archivos = ", ".join(a["nombre"] for a in meta["archivos"])
+    if f"| {archivos} |" in texto:
+        return False
+    fila = (f"| {meta['descargado'][:10]} | {_mes_registro(meta['primer_mes'])} a "
+            f"{_mes_registro(meta['ultimo_mes'])} | {archivos} |\n")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(texto.replace(_SEPARADOR_REGISTRO, _SEPARADOR_REGISTRO + fila, 1), encoding="utf-8")
+    return True
+
+
 def restaurar_respaldo(sesion: requests.Session, progreso: Progreso = _sin_progreso,
                        url_base: str = URL_RESPALDO) -> bool:
     """Copia los datos procesados de la copia de respaldo. Regresa True si quedaron completos.
@@ -759,7 +798,20 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--poblacion", metavar="ZIP", help="zip de CONAPO ya descargado (00_Republica_mexicana.zip)")
     parser.add_argument("--metropolis", action="store_true",
                         help=f"vuelve a generar {ARCHIVO_METROPOLIS.name} desde datos.gob.mx")
+    parser.add_argument("--registrar", metavar="ARCHIVO",
+                        help="agrega la publicación de los datos actuales al registro de actualizaciones (Markdown)")
     args = parser.parse_args(argv)
+    if args.registrar:
+        if not datos_disponibles():
+            print(f"Error: no hay datos procesados en {DIR_DATOS}.", file=sys.stderr)
+            return 1
+        try:
+            agregada = registrar_actualizacion(Path(args.registrar))
+        except ErrorDatos as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print("Publicación agregada al registro." if agregada else "El registro ya incluye esta publicación.")
+        return 0
     try:
         if args.metropolis:
             tabla = descargar_metropolis()

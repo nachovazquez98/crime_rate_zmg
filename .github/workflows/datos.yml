@@ -9,6 +9,9 @@ name: Datos
 #   archivos), el flujo falla, GitHub avisa por correo y se abre un issue con el detalle. La aplicación
 #   sigue funcionando con la copia anterior. El issue se cierra solo cuando una ejecución posterior
 #   termina bien.
+# - Con cada publicación nueva agrega una fila a docs/actualizaciones.md y la sube a main (un commit al
+#   mes). Esos commits mantienen la actividad del repositorio: GitHub desactiva los flujos programados de
+#   un repositorio público que pasa 60 días sin actividad.
 
 on:
   schedule:
@@ -69,6 +72,32 @@ jobs:
           for a in meta["archivos"]:
               print(f"- {a['nombre']} ({a['metodologia']}, último mes {a['ultimo_mes']})")
           EOF
+
+      - name: Registrar la publicación en el repositorio
+        # Solo en main. Si el commit no puede subirse, la ejecución del día siguiente lo intenta de nuevo
+        # (la fila se agrega mientras no aparezca en el registro); por eso este paso no marca falla.
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        shell: bash
+        run: |
+          python -m incidencia --registrar docs/actualizaciones.md
+          if git diff --quiet -- docs/actualizaciones.md; then
+            exit 0
+          fi
+          ultimo=$(python -c "import json; print(json.load(open('data/metadata.json', encoding='utf-8'))['ultimo_mes'][:7])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/actualizaciones.md
+          git commit --quiet -m "Registro de datos: publicación del SESNSP con cifras hasta $ultimo"
+          for intento in 1 2 3; do
+            if git pull --quiet --rebase origin main && git push --quiet origin HEAD:main; then
+              echo "Registro actualizado: cifras hasta $ultimo."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::No fue posible subir el registro de actualizaciones; se intentará en la siguiente ejecución."
+          exit 1
 
       - name: Cerrar el aviso de falla
         if: success()

@@ -72,6 +72,7 @@ Solo se usan las 92 metrópolis oficiales, sin agrupaciones particulares de un e
 - `descarga._urls_descarga` genera, para cada enlace del SESNSP, las formas de descarga directa en orden de preferencia; `descargar` prueba cada una y descarta las respuestas que son páginas web.
 - `descarga._validar_cobertura` impide reemplazar los datos por otros que cubren un periodo menor.
 - El flujo `.github/workflows/datos.yml` se ejecuta cada día: actualiza la copia del release `datos` cuando hay datos nuevos y, si la descarga falla, termina con error y abre un *issue*, que se cierra solo en la siguiente ejecución correcta.
+- Con cada publicación nueva, el flujo ejecuta `python -m incidencia --registrar docs/actualizaciones.md` (`descarga.registrar_actualizacion`), que agrega una fila al registro si los nombres de los archivos aún no aparecen, y sube el cambio a `main`. Estos commits mensuales evitan que GitHub desactive el flujo programado por falta de actividad. Si el commit no puede subirse, el paso no marca falla y la ejecución siguiente lo intenta de nuevo.
 
 ## Compatibilidad
 
@@ -88,7 +89,7 @@ La aplicación se prueba con Python 3.10 y 3.12, y con Streamlit 1.50 o posterio
 
 `tests/sinteticos.py` genera archivos con el mismo formato que los del SESNSP (histórico en Windows-1252 y RNID en UTF-8 con BOM) y la tabla de CONAPO, con municipios reales y cifras aleatorias. `tests/conftest.py` los procesa con el mismo flujo que usa la aplicación en una carpeta temporal, sin internet.
 
-- `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces, formas de descarga directa (incluido el reintento cuando el servidor devuelve una página web), copia de respaldo y validación del periodo cubierto.
+- `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces, formas de descarga directa (incluido el reintento cuando el servidor devuelve una página web), copia de respaldo, validación del periodo cubierto y registro de actualizaciones.
 - `test_procesamiento.py`: exclusiones, sumas por unidad, tasas, metrópolis, periodos incompletos, tablas, orden de las opciones del filtro de delito y nivel de desglose.
 - `test_geografia.py`: límites completos de los 32 estados y 2,478 municipios, puntos interiores y orientación de los anillos.
 - `test_app.py`: la aplicación completa con `streamlit.testing.v1.AppTest` en todos los niveles y secciones, incluidos los mapas de cada nivel y la comparación de varios lugares en *Tipos de delito*.

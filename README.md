@@ -66,9 +66,10 @@ El SESNSP cambia cada mes los enlaces de sus archivos y, en ocasiones, su format
 - Descarga y procesa los datos del SESNSP cuando hay una publicación nueva y publica la copia de los datos procesados en el release [`datos`](https://github.com/nachovazquez98/crime_rate_zmg/releases/tag/datos) del repositorio.
 - La aplicación, al iniciarse sin datos, parte de esa copia y después consulta al SESNSP. Si la consulta o la descarga fallan, trabaja con la copia.
 - Si la descarga falla, el flujo termina con error, GitHub envía un correo a la persona responsable del repositorio y se abre un *issue* con el detalle («Falla en la actualización automática de los datos»). El *issue* se cierra solo cuando una ejecución posterior termina bien.
+- Cada vez que incorpora una publicación nueva del SESNSP, agrega una fila al [registro de actualizaciones](docs/actualizaciones.md) y la sube a `main` (un commit al mes).
 - El flujo puede ejecutarse en cualquier momento desde la pestaña **Actions** › **Datos** › **Run workflow**.
 
-Los avisos por correo dependen de la configuración de notificaciones de GitHub (*Settings* › *Notifications* › *Actions*). GitHub desactiva los flujos programados de un repositorio público sin actividad durante 60 días y avisa por correo antes de hacerlo; se reactivan desde la pestaña **Actions**.
+Los avisos por correo dependen de la configuración de notificaciones de GitHub (*Settings* › *Notifications* › *Actions*). GitHub desactiva los flujos programados de un repositorio público sin actividad durante 60 días; los commits mensuales del registro de actualizaciones lo evitan. Si el flujo llegara a desactivarse (por ejemplo, porque el SESNSP no publica datos durante dos meses), GitHub avisa por correo antes de hacerlo y se reactiva desde la pestaña **Actions**.
 
 En una copia (*fork*) del repositorio, la variable de entorno `INCIDENCIA_RESPALDO` indica la dirección de la copia de respaldo; vacía, la desactiva.
 
@@ -80,6 +81,7 @@ python -m incidencia --forzar      # vuelve a descargar y procesar todo
 python -m incidencia --revisar     # solo indica si hay una versión nueva
 python -m incidencia --local archivo1.zip archivo2.zip   # procesa archivos del SESNSP ya descargados
 python -m incidencia --metropolis  # regenera el catálogo de metrópolis desde datos.gob.mx
+python -m incidencia --registrar docs/actualizaciones.md   # agrega la publicación actual al registro
 ```
 
 Estos comandos permiten programar la actualización en un servidor (por ejemplo, con `cron`). La variable de entorno `INCIDENCIA_DATOS` cambia la carpeta donde se guardan los datos procesados (por omisión, `data/`).
@@ -102,7 +104,7 @@ Estos comandos permiten programar la actualización en un servidor (por ejemplo,
 ├── herramientas/
 │   └── generar_mapas.py       Regenera los límites desde el servicio del INEGI
 ├── tests/                     Pruebas automáticas con datos sintéticos (sin internet)
-├── docs/                      Metodología y arquitectura
+├── docs/                      Metodología, arquitectura y registro de actualizaciones de los datos
 ├── requirements.txt           Dependencias
 └── pyproject.toml             Metadatos del paquete y configuración de herramientas
 ```
@@ -119,7 +121,7 @@ python herramientas/generar_mapas.py
 
 ```bash
 pip install -r requirements.txt pytest ruff
-pytest              # 87 pruebas; generan datos sintéticos y no requieren internet
+pytest              # 89 pruebas; generan datos sintéticos y no requieren internet
 ruff check .
 ```
 

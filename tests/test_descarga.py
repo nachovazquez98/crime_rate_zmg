@@ -238,6 +238,40 @@ def test_no_se_reemplazan_datos_por_un_periodo_menor(primer_mes, ultimo_mes, fal
     dx._validar_cobertura({}, primer_mes, ultimo_mes)  # sin datos previos no hay con qué comparar
 
 
+def _publicacion(descargado, ultimo_mes, sufijo):
+    return {"descargado": descargado, "primer_mes": "2015-01-01", "ultimo_mes": ultimo_mes,
+            "archivos": [{"nombre": f"Municipal-Delitos-2015-2025_{sufijo}.zip"},
+                         {"nombre": f"RNID-Delitos_Municipal-2026-{sufijo}.zip"}]}
+
+
+def test_registro_de_actualizaciones_una_fila_por_publicacion(tmp_path):
+    ruta = tmp_path / "docs" / "actualizaciones.md"
+    noviembre = _publicacion("2026-12-19T02:10:37", "2026-11-01", "nov2026")
+    assert dx.registrar_actualizacion(ruta, noviembre)
+    assert ruta.read_text(encoding="utf-8").startswith("# Actualizaciones de los datos")
+    assert not dx.registrar_actualizacion(ruta, {**noviembre, "descargado": "2026-12-20T14:30:00"}), \
+        "la misma publicación se registró dos veces"
+    assert dx.registrar_actualizacion(ruta, _publicacion("2027-01-20T14:25:00", "2026-12-01", "dic2026"))
+    filas = [linea for linea in ruta.read_text(encoding="utf-8").splitlines() if linea.startswith("| 20")]
+    assert filas == [
+        "| 2027-01-20 | enero 2015 a diciembre 2026 | Municipal-Delitos-2015-2025_dic2026.zip, "
+        "RNID-Delitos_Municipal-2026-dic2026.zip |",
+        "| 2026-12-19 | enero 2015 a noviembre 2026 | Municipal-Delitos-2015-2025_nov2026.zip, "
+        "RNID-Delitos_Municipal-2026-nov2026.zip |",
+    ], "la publicación más reciente debe quedar al principio"
+
+
+def test_el_registro_del_repositorio_tiene_el_formato_que_usa_el_flujo(tmp_path):
+    registro = dx.RAIZ / "docs" / "actualizaciones.md"
+    copia = tmp_path / registro.name
+    copia.write_text(registro.read_text(encoding="utf-8"), encoding="utf-8")
+    assert dx.registrar_actualizacion(copia, _publicacion("2099-01-20T00:00:00", "2098-12-01", "prueba"))
+    sin_tabla = tmp_path / "sin_tabla.md"
+    sin_tabla.write_text("# Otro documento\n", encoding="utf-8")
+    with pytest.raises(dx.ErrorDatos, match="no contiene la tabla"):
+        dx.registrar_actualizacion(sin_tabla, _publicacion("2099-01-20T00:00:00", "2098-12-01", "prueba"))
+
+
 def test_catalogo_de_metropolis_incluido():
     metro = pd.read_csv(dx.ARCHIVO_METROPOLIS)
     assert list(metro.columns) == ["metropoli", "tipo", "cve_mun", "municipio", "entidad"]
