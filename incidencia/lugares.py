@@ -3,10 +3,10 @@
 Cada sección de análisis lo muestra al inicio, antes del recuadro «2. Ajustes» (delito y opciones propias), y
 solo con los controles que utiliza (``uso``):
 
-* ``GRAFICAR``: lista de lugares para las gráficas (*Evolución en el tiempo*).
-* ``RESALTAR``: lista de lugares que se resaltan en el ranking (*Comparar lugares*).
-* ``UNO``: un solo lugar (*Tipos de delito*).
+* ``GRAFICAR``: lista de lugares para las gráficas (*Evolución en el tiempo*, *Tipos de delito*).
+* ``RESALTAR``: lista de lugares que se resaltan en la clasificación (*Comparar lugares*).
 * ``REVISAR``: todos los lugares o una lista (*Delitos al alza*).
+* ``MAPA``: sin lista; el mapa muestra todos los lugares del nivel (en Municipios, los del estado elegido).
 
 Lo elegido se conserva al cambiar de sección (``conservar_widgets``).
 """
@@ -17,7 +17,7 @@ import streamlit as st
 from incidencia import componentes as ui
 from incidencia import procesamiento as dp
 
-GRAFICAR, RESALTAR, UNO, REVISAR = "graficar", "resaltar", "uno", "revisar"
+GRAFICAR, RESALTAR, REVISAR, MAPA = "graficar", "resaltar", "revisar", "mapa"
 
 NIVELES = ["Estados", "Zonas metropolitanas", "Municipios"]
 SIN_METROPOLI = "Ninguna (todo el estado)"
@@ -33,7 +33,7 @@ DESCRIPCION_TIPOS = {
 ALCANCES = ("seleccion", "todos")
 
 # Controles con valor (no botones) del recuadro; se conservan aunque se visite una sección sin él (Inicio,
-# Guía) o una que no los muestra todos (Tipos de delito no muestra la lista de lugares).
+# Guía) o una que no los muestra todos (el Mapa no muestra la lista de lugares).
 _CLAVES_LUGARES = ("nivel", "metro_tipo", "metro_estado", "mun_estado")
 _PREFIJOS_CONSERVADOS = ("p_", "sel_", "mun_metro_")
 
@@ -48,8 +48,7 @@ def conservar_widgets() -> None:
 def recuadro_lugares(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
     """Dibuja el recuadro y devuelve lo elegido; ``None`` mientras falte elegir el estado (nivel Municipios).
 
-    Con ``UNO``, la selección del contexto es el lugar elegido; con ``REVISAR`` y «Todos», son todos los
-    lugares del nivel.
+    Con ``REVISAR`` y «Todos», la selección son todos los lugares del nivel; con ``MAPA``, queda vacía.
     """
     with st.container(border=True):
         st.markdown("**1. Lugares**")
@@ -58,9 +57,12 @@ def recuadro_lugares(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
 
 def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
     ui.inicial("nivel", "Estados")
-    # Estados no tiene más controles en esta fila: sin columnas vacías, que en celular dejan un hueco.
+    # Solo las columnas necesarias: en celular, una columna vacía deja un hueco.
     if st.session_state["nivel"] == "Estados":
         c1 = c2 = c3 = st.container()
+    elif st.session_state["nivel"] == "Municipios" and uso == MAPA:
+        c1, c2 = st.columns([2.6, 3.4])
+        c3 = c2
     else:
         c1, c2, c3 = st.columns([2.6, 1.7, 1.7])
     nivel = c1.radio("Nivel de análisis", NIVELES, key="nivel", horizontal=True)
@@ -91,6 +93,8 @@ def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
             st.info("Seleccione un estado para comparar sus municipios.", icon=":material/info:")
             return None
         unidades = dp.unidades_municipios(d, cve)
+        if uso == MAPA:  # el mapa muestra todos los municipios del estado
+            return dp.Contexto(nivel, plural, singular, dp.unidad_estado(d, cve), unidades, (), clave=f"mun_{cve}")
         metro, referencia, nota = _zona_metropolitana(d, cve, estados[cve], c3)
         notas.append(nota)
         if metro is None:
@@ -99,28 +103,19 @@ def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
             clave = f"mun_{cve}_{metro.nombre}"
             # Los municipios de la metrópoli se eligen automáticamente.
             ui.inicial(f"sel_{clave}", [u.nombre for u in unidades if u.cves[0] in metro.cves])
-            if uso != UNO and len(metro.cves) > 1:
+            if len(metro.cves) > 1:
                 notas.append("Sus municipios se eligen automáticamente.")
 
     por_poblacion = dp.poblacion_reciente(d, unidades).sort_values(ascending=False).index.tolist()
     ui.inicial(f"sel_{clave}", por_poblacion[:5])
-    if uso == UNO:
-        seleccion = (_un_lugar(referencia, por_poblacion, clave),)
+    if uso == MAPA:
+        seleccion = ()
     else:
         seleccion = _varios_lugares(nivel, plural, unidades, por_poblacion, clave, uso)
         notas.append(f"**Referencia:** {referencia.nombre} ({ui.LINEA_REFERENCIA} en las gráficas).")
     if notas:
         st.caption(" ".join(notas))
     return dp.Contexto(nivel, plural, singular, referencia, unidades, seleccion, clave=clave)
-
-
-def _un_lugar(referencia: dp.Unidad, por_poblacion: list, clave: str) -> str:
-    """Un lugar: primero la referencia (panorama general) y después los lugares de mayor a menor población."""
-    opciones = [referencia.nombre, *por_poblacion]
-    clave_lugar = f"p_del_lugar_{clave}"
-    if st.session_state.get(clave_lugar) not in opciones:
-        st.session_state[clave_lugar] = referencia.nombre
-    return st.columns([2.6, 3.4])[0].selectbox("Lugar", opciones, key=clave_lugar)
 
 
 def _varios_lugares(nivel: str, plural: str, unidades: tuple, por_poblacion: list, clave: str,
@@ -143,7 +138,8 @@ def _varios_lugares(nivel: str, plural: str, unidades: tuple, por_poblacion: lis
     botones = st.container(horizontal=True, gap="small")
     botones.button("Todos", on_click=ui.poner, args=(clave_sel, nombres), key=f"todos_{clave}",
                    help=f"Seleccionar {los} {len(nombres)} {plural}")
-    botones.button("Top 10", on_click=ui.poner, args=(clave_sel, por_poblacion[:10]), key=f"top_{clave}",
+    botones.button(f"{dp.genero(nivel, '10 más poblados', '10 más pobladas')}", on_click=ui.poner,
+                   args=(clave_sel, por_poblacion[:10]), key=f"top_{clave}",
                    help=f"Seleccionar {los} 10 {plural} con más población")
     botones.button("Ninguno", on_click=ui.poner, args=(clave_sel, []), key=f"ninguno_{clave}",
                    help="Quitar la selección")

@@ -10,7 +10,8 @@ ORDEN = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos", "Camb
 DESCRIPCION_ORDEN = {
     "Tasa por 100 mil hab.": "**Tasa por 100 mil hab.:** delitos por cada 100 mil habitantes; es la forma adecuada "
                              "de comparar lugares de distinto tamaño.",
-    "Número de delitos": "**Número de delitos:** total registrado; los lugares más poblados suelen quedar arriba.",
+    "Número de delitos": "**Número de delitos:** total registrado; los lugares más poblados suelen registrar más "
+                         "delitos.",
     "Cambio % respecto al año anterior": "**Cambio %:** aumento o disminución frente a los mismos meses del año "
                                          "anterior.",
 }

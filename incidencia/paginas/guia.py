@@ -4,6 +4,7 @@ import streamlit as st
 
 from incidencia import componentes as ui
 from incidencia import descarga as dx
+from incidencia import geografia as geo
 from incidencia import procesamiento as dp
 
 URL_ENVIPE = "https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/envipe/ENVIPE2026_CP.pdf"
@@ -74,8 +75,9 @@ def pagina(d: dp.Datos) -> None:
         "La herramienta presenta los **delitos del fuero común registrados** en carpetas de investigación por las "
         f"fiscalías estatales, con periodicidad mensual, de {dp.mes_texto(d.fechas[0])} a "
         f"{dp.mes_texto(d.fechas[-1])}, para las {d.municipios['cve_ent'].nunique()} entidades federativas y "
-        f"{len(d.municipios):,} municipios del país. Permite comparar estados, zonas metropolitanas y municipios, "
-        "analizar su evolución, identificar los delitos con mayor peso y detectar los que aumentan.")
+        f"{len(d.municipios):,} municipios del país. Permite representarlos en mapas, comparar estados, zonas "
+        "metropolitanas y municipios, analizar su evolución, identificar los delitos más frecuentes y detectar los "
+        "que aumentan.")
 
     st.header("Conceptos clave")
     nacional = dp.resumen(d, dp.unidad_nacional(d))
@@ -136,6 +138,7 @@ def pagina(d: dp.Datos) -> None:
         f"- **Población:** CONAPO, [Reconstrucción y proyecciones de la población de los municipios de México "
         f"1990-2040]({URL_CONAPO_PAGINA}); población a mitad de año interpolada a cada mes.\n"
         f"- **Zonas metropolitanas:** SEDATU, CONAPO e INEGI, [Metrópolis de México 2020]({dx.URL_METROPOLIS}).\n"
+        f"- **Límites de estados y municipios (sección Mapa):** [{geo.FUENTE}]({geo.URL_FUENTE}).\n"
         f"- **Última descarga:** {d.meta.get('descargado', '').replace('T', ' ')}.")
     archivos = pd.DataFrame(d.meta.get("archivos", []))
     if not archivos.empty:
@@ -192,7 +195,10 @@ def pagina(d: dp.Datos) -> None:
         + "- **Periodos incompletos.** Al agrupar por trimestre, semestre o año se omite el último periodo si aún "
         "no tiene todos sus meses publicados, para no compararlo con periodos completos.\n"
         "- **Población.** CONAPO estima la población a mitad de año conciliada con los censos; puede diferir "
-        "ligeramente del Censo de Población y Vivienda 2020 del INEGI.")
+        "ligeramente del Censo de Población y Vivienda 2020 del INEGI.\n"
+        "- **Mapas.** Los límites del INEGI se simplificaron para agilizar su visualización, por lo que no son "
+        "aptos para mediciones. Cada metrópoli se representa con un círculo ubicado en el promedio de los puntos "
+        "interiores de sus municipios, ponderado por su población.")
 
     st.header("Contexto: seguridad pública y medición de la criminalidad")
     st.markdown(CONTEXTO)

@@ -39,6 +39,7 @@ Las pruebas usan datos sintéticos y no requieren internet. GitHub Actions las e
 - **Estilo.** Líneas de hasta 120 caracteres; `ruff` con las reglas configuradas en `pyproject.toml`.
 - **Compatibilidad.** Streamlit 1.50 o posterior y pandas 2.2 o posterior. Las restricciones conocidas se listan en [docs/arquitectura.md](docs/arquitectura.md#compatibilidad).
 - **Dependencias.** Se declaran en `requirements.txt`; `pyproject.toml` las lee de ese archivo.
+- **Mapas.** Los límites de `incidencia/catalogos/mapas/` no se editan a mano: se regeneran con `python herramientas/generar_mapas.py` (requiere Node.js), que también orienta los polígonos como los espera la biblioteca de gráficas.
 - **Pruebas.** Todo cambio de comportamiento debe incluir o actualizar una prueba en `tests/`.
 - **Metodología.** Cualquier cambio en un cálculo debe reflejarse en [docs/metodologia.md](docs/metodologia.md) y en la sección *Guía y metodología* de la aplicación.
 

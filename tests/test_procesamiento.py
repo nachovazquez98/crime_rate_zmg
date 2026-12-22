@@ -172,3 +172,27 @@ def test_composicion_no_compara_categorias_de_una_sola_metodologia(datos):
     completa = dp.tabla_composicion(datos, dp.unidad_nacional(datos), "subtipo", None, "2025")
     assert completa.loc["Homicidio doloso", "cambio_pct"] == completa.loc["Homicidio doloso", "cambio_pct"]  # no NaN
     assert "Tortura" not in completa.index
+
+
+def test_opciones_del_filtro_de_la_mas_a_la_menos_frecuente(datos):
+    tipos = dp.opciones_delito(datos)
+    assert set(tipos) == set(dp.catalogo_vigente(datos)["tipo"])
+    frecuencias = dp._frecuencias(datos.marca)["tipo"]
+    assert list(frecuencias.loc[tipos]) == sorted(frecuencias, reverse=True)
+    assert tipos.index("Robo") < tipos.index("Homicidio") < tipos.index("Tortura")
+    assert dp.opciones_delito(datos, "Robo") == ["Robo de vehículo automotor", "Robo a casa habitación"]
+    assert dp.opciones_delito(datos, "Robo", "Robo de vehículo automotor") == ["Sin violencia", "Con violencia"]
+    # «Violación simple» cuenta también sus meses de la metodología anterior, ya unidos al nombre vigente.
+    assert dp.opciones_delito(datos, "Violación") == ["Violación simple", "Violación equiparada"]
+
+
+def test_nivel_en_que_se_divide_el_delito_elegido(datos):
+    assert dp.nivel_desglose(datos, None, None) == "tipo"
+    assert dp.nivel_desglose(datos, None, None, sin_filtro="subtipo") == "subtipo"
+    assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Robo"), "tipo") == "subtipo"
+    robo_vehiculo = dp.ids_delito(datos, "Robo", "Robo de vehículo automotor")
+    assert dp.nivel_desglose(datos, robo_vehiculo, "subtipo") == "modalidad"
+    assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Robo", "Robo a casa habitación"), "subtipo") is None
+    # Un tipo con un solo subtipo y una sola modalidad no tiene subcategorías.
+    assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Homicidio"), "tipo") is None
+    assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Extorsión"), "tipo") == "subtipo"

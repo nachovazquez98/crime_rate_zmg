@@ -37,18 +37,22 @@ INDICADORES = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos"}
 DESCRIPCION_INDICADORES = {
     "Tasa por 100 mil hab.": "**Tasa por 100 mil hab.:** delitos por cada 100 mil habitantes; permite comparar "
                              "lugares de distinto tamaño.",
-    "Número de delitos": "**Número de delitos:** total de delitos registrados; muestra el volumen.",
-}
-DESCRIPCION_NIVELES_DELITO = {
-    "Tipo de delito": "**Tipo de delito:** categorías generales (por ejemplo, Robo).",
-    "Subtipo de delito": "**Subtipo de delito:** más detalle (por ejemplo, Robo de vehículo automotor).",
-    "Modalidad": "**Modalidad:** máximo detalle (por ejemplo, con o sin violencia).",
+    "Número de delitos": "**Número de delitos:** total de delitos registrados en cada periodo.",
 }
 AYUDA_TASA = ("Delitos por cada 100 mil habitantes: permite comparar lugares de distinto tamaño. "
               "Por ejemplo, 1,500 significa que hubo 15 delitos por cada mil personas.")
 
 
 # ----------------------------------------------------------------------------- estado de los widgets
+
+def es_movil() -> bool:
+    """True si la consulta viene de un teléfono: Streamlit no informa el ancho de la pantalla, pero sí el navegador."""
+    try:
+        agente = st.context.headers.get("User-Agent") or ""
+    except Exception:  # fuera de una sesión (pruebas, scripts)
+        return False
+    return "Mobi" in agente or "Android" in agente
+
 
 def inicial(clave: str, valor) -> None:
     """Valor inicial de un widget (sin pasarlo como `value`, para poder conservarlo entre páginas)."""
@@ -93,7 +97,7 @@ def explicar(texto: str, contenedor=st) -> None:
 
 def nota_lectura(texto: str) -> None:
     """Indicación breve, debajo de la gráfica, de cómo interpretarla."""
-    st.caption(f"**Cómo leer la gráfica.** {texto}")
+    st.caption(f"**Lectura de la gráfica.** {texto}")
 
 
 def pedir_seleccion(ctx: dp.Contexto, minimo: int = 1) -> None:
@@ -118,51 +122,67 @@ def nota_periodo(d: dp.Datos, periodo: str) -> None:
 
 # ----------------------------------------------------------------------------- controles
 
-def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
-    """Selección del delito al inicio del recuadro de ajustes: tipo › subtipo › modalidad.
+TODOS_DELITOS, TODOS_SUBTIPOS, TODAS_MODALIDADES = "Todos los delitos", "Todos los subtipos", "Todas las modalidades"
 
-    El subtipo y la modalidad aparecen solo después de elegir un tipo que los tenga (un paso a la vez). Solo
-    se ofrecen las categorías vigentes (las de la metodología más reciente); las de la metodología anterior
-    ya están unidas a su equivalente. La elección se conserva al cambiar de sección.
+
+def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
+    """Selección del delito en una fila: tipo, subtipo y modalidad, al inicio del recuadro de ajustes.
+
+    El subtipo y la modalidad aparecen solo si el tipo elegido los tiene, con «Todos» como opción inicial. Las
+    opciones van de la más a la menos frecuente en el país, y solo se ofrecen las categorías vigentes (las de
+    la metodología anterior ya están unidas a su equivalente). La elección se conserva al cambiar de sección.
     """
-    cat = dp.catalogo_vigente(d)
-    # Un control por renglón y a todo el ancho: los nombres oficiales llegan a 82 caracteres.
-    tipo = _opcion_delito("Delito", sorted(cat["tipo"].unique()), "p_delito_tipo", "Todos los delitos")
-    subtipo = modalidad = None
-    del_tipo = cat[cat["tipo"] == tipo]
-    subtipos = sorted(del_tipo["subtipo"].unique())
-    if tipo is not None and (len(subtipos) > 1 or subtipos[0] != tipo):
-        subtipo = _opcion_delito("Subtipo", subtipos, f"p_delito_subtipo_{tipo}", "Todos los subtipos")
-    del_subtipo = del_tipo[del_tipo["subtipo"] == subtipo]
-    modalidades = sorted(del_subtipo["modalidad"].unique())
-    if subtipo is not None and len(modalidades) > 1:
-        modalidad = _opcion_delito("Modalidad", modalidades, f"p_delito_modalidad_{tipo}_{subtipo}",
-                                   "Todas las modalidades")
+    # Lo que se muestra depende de lo ya elegido (guardado en la sesión): se calcula antes de dibujar los
+    # controles para usar solo las columnas necesarias.
+    tipos = dp.opciones_delito(d)
+    tipo = _elegido("p_delito_tipo", tipos, TODOS_DELITOS)
+    subtipos = dp.opciones_delito(d, tipo) if tipo else []
+    con_subtipo = bool(subtipos) and (len(subtipos) > 1 or subtipos[0] != tipo)
+    clave_subtipo = f"p_delito_subtipo_{tipo}"
+    subtipo = _elegido(clave_subtipo, subtipos, TODOS_SUBTIPOS) if con_subtipo else None
+    # Un tipo con un solo subtipo del mismo nombre (p. ej. Feminicidio) pasa directo a sus modalidades.
+    subtipo_efectivo = subtipo or (subtipos[0] if tipo and not con_subtipo else None)
+    modalidades = dp.opciones_delito(d, tipo, subtipo_efectivo) if subtipo_efectivo else []
+    con_modalidad = len(modalidades) > 1
+    clave_modalidad = f"p_delito_modalidad_{tipo}_{subtipo_efectivo}"
+
+    n = 1 + con_subtipo + con_modalidad
+    columnas = [st.container()] if n == 1 else st.columns([1.3, 2.7] if n == 2 else [1.2, 2, 1])
+    columnas[0].selectbox("Tipo de delito", [TODOS_DELITOS, *tipos], key="p_delito_tipo",
+                          help="De mayor a menor número de delitos registrados en el país en los últimos 12 "
+                               "meses. Puede escribir parte del nombre para buscarlo.")
+    if con_subtipo:
+        columnas[1].selectbox("Subtipo", [TODOS_SUBTIPOS, *subtipos], key=clave_subtipo)
+    modalidad = None
+    if con_modalidad:
+        modalidad = _elegido(clave_modalidad, modalidades, TODAS_MODALIDADES)
+        columnas[-1].selectbox("Modalidad", [TODAS_MODALIDADES, *modalidades], key=clave_modalidad)
 
     if tipo is None:
-        ids, nombre = None, "Todos los delitos"
-    elif subtipo is None:
-        ids, nombre = dp.ids_delito(d, tipo), tipo
-    elif modalidad is None:
-        ids, nombre = dp.ids_delito(d, tipo, subtipo), subtipo
+        ids, nombre, nivel = None, TODOS_DELITOS, None
+    elif modalidad is not None:
+        ids = dp.ids_delito(d, tipo, subtipo_efectivo, modalidad)
+        nombre, nivel = f"{subtipo or tipo} › {modalidad}", "modalidad"
+    elif subtipo is not None:
+        ids, nombre, nivel = dp.ids_delito(d, tipo, subtipo), subtipo, "subtipo"
     else:
-        ids, nombre = dp.ids_delito(d, tipo, subtipo, modalidad), f"{subtipo} › {modalidad}"
+        ids, nombre, nivel = dp.ids_delito(d, tipo), tipo, "tipo"
     if dp.solo_desde_cambio(d, ids):
         st.info(f"**{nombre}** se registra a partir de {dp.mes_texto(d.cambio_metodologia)}, con la "
                 "metodología RNID del SESNSP; no existen cifras de periodos anteriores.", icon=":material/info:")
-    return replace(ctx, ids=ids, delito=nombre)
+    return replace(ctx, ids=ids, delito=nombre, nivel_delito=nivel)
 
 
-def _opcion_delito(etiqueta: str, opciones: list, clave: str, todos: str) -> Optional[str]:
-    """Devuelve la categoría elegida, o ``None`` si se eligió «Todos…».
+def _elegido(clave: str, opciones: list, todos: str) -> Optional[str]:
+    """Valor guardado del control (``None`` si es «Todos…»); si ya no es válido, vuelve a «Todos…».
 
     «Todos…» es una opción de texto y no ``None``: Streamlit interpreta ``None`` como «sin elegir» y, al
     conservar el valor entre secciones, mostraría el texto genérico de la lista vacía.
     """
     if st.session_state.get(clave) not in [todos, *opciones]:  # p. ej. una categoría que dejó de publicarse
         st.session_state[clave] = todos
-    elegida = st.selectbox(etiqueta, [todos, *opciones], key=clave)
-    return None if elegida == todos else elegida
+    valor = st.session_state[clave]
+    return None if valor == todos else valor
 
 
 def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> str:
@@ -175,7 +195,7 @@ def selector_periodo(clave: str, inicial_: str = "Mensual", contenedor=st) -> st
 def metricas(d: dp.Datos, unidad: dp.Unidad, ids=None) -> None:
     r = dp.resumen(d, unidad, ids)
     c1, c2, c3, c4 = st.columns(4)
-    delta = None if pd.isna(r["cambio_pct"]) else f"{r['cambio_pct']:+.1f} % vs. 12 meses previos"
+    delta = None if pd.isna(r["cambio_pct"]) else f"{r['cambio_pct']:+.1f} % frente a los 12 meses previos"
     c1.metric("Delitos registrados (12 meses)", f"{r['delitos']:,.0f}", delta, delta_color="inverse",
               help="Suma de los últimos 12 meses publicados. El cambio aparece en rojo si los delitos "
                    "aumentaron y en verde si disminuyeron.")
@@ -275,35 +295,75 @@ def mapa_calor(df: pd.DataFrame, periodo: str, titulo: str, formato: str = ",.0f
                "según el último periodo.")
 
 
+def mapa_calor_categorias(tabla: pd.DataFrame, columna: str, titulo: str, formato: str, filas: list,
+                          columnas: list) -> None:
+    """Mapa de calor de categorías de delito (filas) por lugar (columnas), con el valor en cada celda.
+
+    ``tabla`` tiene una fila por lugar y categoría, con las columnas ``lugar``, ``delito``, ``delitos``,
+    ``porcentaje`` y ``columna``. El cambio porcentual usa rojo para los aumentos y azul para las disminuciones.
+    """
+    datos = tabla[tabla["delito"].isin(filas) & tabla["lugar"].isin(columnas)].copy()
+    divergente = columna == "cambio_pct"
+    magnitud = datos[columna].abs() if divergente else datos[columna]
+    movil = es_movil()
+    # En el teléfono, las cifras sin «%» y en letra menor; con muchas columnas, solo el color (y el detalle al tocar).
+    sufijo = " %" if divergente and not movil else ""
+    con_texto = not movil or len(columnas) <= 6
+    datos["texto"] = datos[columna].map(lambda v: "" if pd.isna(v) or not con_texto else format(v, formato) + sufijo)
+    datos["oscuro"] = (magnitud > 0.6 * magnitud.max()).fillna(False)  # texto blanco sobre los tonos intensos
+    escala = alt.Scale(scheme="redblue", reverse=True, domainMid=0) if divergente else alt.Scale(scheme="orangered")
+    base = alt.Chart(datos).encode(
+        x=alt.X("lugar:N", sort=columnas, title=None,
+                axis=alt.Axis(orient="top", labelAngle=-90 if movil else -30, labelLimit=90 if movil else 200,
+                              labelOverlap=False)),
+        y=alt.Y("delito:N", sort=filas, title=None,
+                axis=alt.Axis(labelLimit=130 if movil else 380, labelOverlap=False, labelFontSize=10 if movil else 11)))
+    celdas = base.mark_rect(stroke="white", strokeWidth=1).encode(
+        color=alt.Color(f"{columna}:Q", title=titulo, scale=escala,
+                        legend=alt.Legend(orient="bottom", gradientLength=320, titleLimit=500)),
+        tooltip=[alt.Tooltip("lugar:N", title="Lugar"), alt.Tooltip("delito:N", title="Delito"),
+                 alt.Tooltip(f"{columna}:Q", title=titulo, format=formato),
+                 alt.Tooltip("delitos:Q", title="Delitos", format=",.0f"),
+                 alt.Tooltip("porcentaje:Q", title="% de los delitos del lugar", format=".1f")])
+    textos = base.mark_text(fontSize=9 if movil else 11).encode(
+        text="texto:N", color=alt.condition("datum.oscuro", alt.value("white"), alt.value("#222222")))
+    # La altura incluye los nombres de los lugares (arriba) y la leyenda (abajo): unos 190 px fijos.
+    st.altair_chart(alt.layer(celdas, textos).properties(height=32 * len(filas) + 190))
+
+
 def columna_entera(etiqueta: Optional[str] = None, **kwargs):
     """Columna numérica sin decimales y con separador de miles según el idioma del navegador."""
     return st.column_config.NumberColumn(etiqueta, format="localized", step=1, **kwargs)
 
 
 def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
-                   referencia: Optional[tuple] = None, formato: str = ",.0f") -> None:
+                   referencia: Optional[tuple] = None, formato: str = ",.0f", leyenda: bool = True) -> None:
     """Barras horizontales ordenadas; resalta la selección y marca la referencia con una línea."""
     datos = tabla.reset_index()[["nombre", columna]].dropna()
     if datos.empty:
         st.info("No hay datos para graficar con los filtros actuales.")
         return
     if columna == "cambio_pct":
-        datos["grupo"] = np.where(datos[columna] > 0, "Subió", "Bajó")
-        escala = alt.Scale(domain=["Subió", "Bajó"], range=["#d62728", "#2ca02c"])
+        datos["grupo"] = np.where(datos[columna] > 0, "Aumento", "Disminución")
+        escala = alt.Scale(domain=["Aumento", "Disminución"], range=["#d62728", "#2ca02c"])
     else:
-        datos["grupo"] = np.where(datos["nombre"].isin(seleccion), "Seleccionados", "Resto")
-        escala = alt.Scale(domain=["Seleccionados", "Resto"], range=[COLOR_SELECCION, COLOR_RESTO])
-    datos["etiqueta"] = datos[columna].map(lambda v: format(v, formato.replace("~", "")) + (" %" if columna == "cambio_pct" else ""))
+        datos["grupo"] = np.where(datos["nombre"].isin(seleccion), "Seleccionados", "Otros lugares")
+        escala = alt.Scale(domain=["Seleccionados", "Otros lugares"], range=[COLOR_SELECCION, COLOR_RESTO])
+    datos["etiqueta"] = datos[columna].map(
+        lambda v: format(v, formato.replace("~", "")) + (" %" if columna == "cambio_pct" else ""))
     orden = datos.sort_values(columna, ascending=False)["nombre"].tolist()
     eje_y = alt.Y("nombre:N", sort=orden, title=None, axis=alt.Axis(labelLimit=260, labelOverlap=False))
     barras = alt.Chart(datos).mark_bar().encode(
-        x=alt.X(f"{columna}:Q", title=titulo), y=eje_y,
-        color=alt.Color("grupo:N", scale=escala, legend=alt.Legend(orient="top", title=None)),
+        x=alt.X(f"{columna}:Q", title=titulo, scale=_escala_con_margen(datos[columna], referencia)), y=eje_y,
+        color=alt.Color("grupo:N", scale=escala, legend=alt.Legend(orient="top", title=None) if leyenda else None),
         tooltip=[alt.Tooltip("nombre:N", title="Nombre"), alt.Tooltip(f"{columna}:Q", title=titulo, format=formato)],
     )
-    textos = barras.mark_text(align="left", baseline="middle", dx=3, fontSize=11).encode(
-        text="etiqueta:N", color=alt.value(COLOR_ETIQUETAS))
-    capas = [barras, textos]
+    # La cifra va fuera de la barra: a la derecha si es positiva y a la izquierda si es negativa.
+    textos = [barras.mark_text(align=lado, baseline="middle", dx=dx, fontSize=11)
+              .encode(text="etiqueta:N", color=alt.value(COLOR_ETIQUETAS)).transform_filter(condicion)
+              for lado, dx, condicion in [("left", 3, f"datum['{columna}'] >= 0"),
+                                          ("right", -3, f"datum['{columna}'] < 0")]]
+    capas = [barras, *textos]
     if referencia is not None and pd.notna(referencia[1]):
         regla = pd.DataFrame({"valor": [referencia[1]],
                               "texto": [f"{referencia[0]}: {format(referencia[1], formato.replace('~', ''))}"]})
@@ -312,11 +372,22 @@ def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
         capas.append(alt.Chart(regla).mark_text(align="left", baseline="top", dx=4, dy=-14, fontSize=11,
                                                 color=COLOR_REFERENCIA, fontWeight="bold")
                      .encode(x="valor:Q", y=alt.value(0), text="texto:N"))
-    st.altair_chart(alt.layer(*capas).properties(height=24 * len(datos) + 40))
+    # La altura incluye el eje, su título y el nombre de la referencia: unos 95 px fijos.
+    st.altair_chart(alt.layer(*capas).properties(height=24 * len(datos) + 95))
+
+
+def _escala_con_margen(valores: pd.Series, referencia: Optional[tuple]) -> alt.Scale:
+    """Escala del eje con espacio para las cifras junto a los extremos de las barras."""
+    extremos = [0.0, float(valores.min()), float(valores.max())]
+    if referencia is not None and pd.notna(referencia[1]):
+        extremos.append(float(referencia[1]))
+    bajo, alto = min(extremos), max(extremos)
+    margen = 0.12 * ((alto - bajo) or 1)
+    return alt.Scale(domain=[bajo - margen if bajo < 0 else 0, alto + margen if alto > 0 else 0], nice=False)
 
 
 def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = None, n: int = 10) -> None:
-    """Aporte de cada serie al total; las que no están entre las `n` mayores se juntan en 'Resto'."""
+    """Aporte de cada serie al total; las que no están entre las `n` mayores se juntan en «Otros lugares»."""
     df = df.dropna(how="all").fillna(0)
     if df.empty:
         st.info("No hay datos para graficar con los filtros actuales.")
@@ -324,7 +395,7 @@ def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = 
     orden = df.sum().sort_values(ascending=False).index
     datos = df[orden[:n]].copy()
     if len(orden) > n:
-        datos["Resto"] = df[orden[n:]].sum(axis=1)
+        datos["Otros lugares"] = df[orden[n:]].sum(axis=1)
     fig, ax = plt.subplots(figsize=(11, 5))
     ax.stackplot(datos.index, datos.T.to_numpy(dtype=float), labels=datos.columns, baseline="weighted_wiggle",
                  colors=PALETA[:datos.shape[1]])

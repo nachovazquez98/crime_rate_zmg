@@ -14,12 +14,14 @@ flowchart LR
     F --> H[paginas/*.py]
     G[lugares.py<br/>Contexto] --> H
     I[componentes.py] --> H
+    J[catalogos/mapas/*.json.gz<br/>INEGI] --> K[geografia.py]
+    K --> H
 ```
 
 1. `descarga.py` encuentra los archivos vigentes del SESNSP, los descarga, los convierte a formato largo y guarda los resultados en `data/`. También descarga la población de CONAPO cuando no existe o cuando se fuerza la descarga.
 2. `procesamiento.cargar_datos` lee `data/`, excluye los registros sin municipio especificado, interpola la población mensual y carga el catálogo de metrópolis. El resultado (`Datos`) se guarda en caché con `st.cache_resource` y se renueva cuando cambia la marca de descarga.
-3. Cada página recibe `Datos` y usa las funciones de `procesamiento` y `componentes`. La aplicación no tiene barra lateral: cada sección de análisis dibuja al inicio el recuadro **1. Lugares** con `lugares.recuadro_lugares(d, uso)`, que devuelve un `Contexto` con el nivel de análisis, las unidades, la referencia y la selección (o `None` mientras falte elegir el estado en el nivel Municipios). `uso` indica qué controles de lugares necesita la sección: `RESALTAR` (*Comparar lugares*), `GRAFICAR` (*Evolución en el tiempo*), `UNO` (*Tipos de delito*: un solo lugar, que queda como única selección) o `REVISAR` (*Delitos al alza*: todos los lugares o una selección).
-4. Después, las secciones abren el recuadro **2. Ajustes** (`componentes.panel_opciones`) y llaman primero a `componentes.filtro_delito`, que muestra el selector de delito (el subtipo y la modalidad solo aparecen después de elegir el tipo) y devuelve el `Contexto` con el filtro de delito (`ids`, `delito`). Las opciones no llevan una explicación cada una: `componentes.resumen_ajustes` escribe al final del recuadro una línea que explica solo lo elegido. Sus claves empiezan con `p_`, por lo que la elección se conserva al cambiar de sección.
+3. Cada página recibe `Datos` y usa las funciones de `procesamiento` y `componentes`. La aplicación no tiene barra lateral: cada sección de análisis dibuja al inicio el recuadro **1. Lugares** con `lugares.recuadro_lugares(d, uso)`, que devuelve un `Contexto` con el nivel de análisis, las unidades, la referencia y la selección (o `None` mientras falte elegir el estado en el nivel Municipios). `uso` indica qué controles de lugares necesita la sección: `RESALTAR` (*Comparar lugares*), `GRAFICAR` (*Evolución en el tiempo* y *Tipos de delito*: la lista de lugares de las gráficas), `REVISAR` (*Delitos al alza*: todos los lugares o una selección) o `MAPA` (*Mapa*: todos los lugares del nivel, sin lista; en Municipios, solo el estado).
+4. Después, las secciones abren el recuadro **2. Ajustes** (`componentes.panel_opciones`) y llaman primero a `componentes.filtro_delito`, que muestra en una fila el tipo, el subtipo y la modalidad (estos dos solo si el delito elegido los tiene), ordenados con `procesamiento.opciones_delito` del más al menos frecuente en el país en los últimos 12 meses, y devuelve el `Contexto` con el filtro de delito (`ids`, `delito`, `nivel_delito`). `procesamiento.nivel_desglose` deduce de ese filtro el nivel en que se dividen los delitos elegidos (por ejemplo, los subtipos de *Robo*), por lo que las secciones no piden un nivel de detalle. Las opciones no llevan una explicación cada una: `componentes.resumen_ajustes` escribe al final del recuadro una línea que explica solo lo elegido. Sus claves empiezan con `p_`, por lo que la elección se conserva al cambiar de sección.
 
 ## Módulos
 
@@ -30,8 +32,10 @@ flowchart LR
 | `incidencia/lugares.py` | Recuadro **1. Lugares** de las secciones de análisis (nivel, estado, metrópoli y lugares) y conservación de lo elegido al cambiar de sección |
 | `incidencia/descarga.py` | Descarga, lectura (incluido Deflate64), validación y guardado atómico; línea de comandos (`python -m incidencia`) |
 | `incidencia/procesamiento.py` | Clases `Datos`, `Unidad` y `Contexto`; series, tasas, rankings, composición y tendencias |
-| `incidencia/componentes.py` | Gráficas (Altair y Matplotlib), métricas, selectores, encabezados de sección, panel de opciones, explicaciones visibles y tablas descargables |
-| `incidencia/paginas/` | `inicio`, `comparar`, `evolucion`, `delitos`, `alza` y `guia`; cada una expone `pagina(...)` |
+| `incidencia/componentes.py` | Gráficas (Altair y Matplotlib, incluidos los mapas de calor), métricas, selectores, encabezados de sección, panel de opciones, explicaciones visibles y tablas descargables |
+| `incidencia/geografia.py` | Límites de estados y municipios (`catalogos/mapas/`), punto interior de cada municipio y mapas de la sección *Mapa*: áreas coloreadas (`coropletas`) y círculos por metrópoli (`circulos`), dibujados con `mostrar` |
+| `incidencia/paginas/` | `inicio`, `mapa`, `comparar`, `evolucion`, `delitos`, `alza` y `guia`; cada una expone `pagina(...)` |
+| `herramientas/generar_mapas.py` | Regenera `catalogos/mapas/` desde el servicio web del INEGI (no se usa al ejecutar la aplicación) |
 
 ## Datos procesados (`data/`)
 
@@ -55,8 +59,9 @@ Solo se usan las 92 metrópolis oficiales, sin agrupaciones particulares de un e
 
 - Los valores iniciales se asignan con `componentes.inicial(clave, valor)` en lugar del argumento `value`, para evitar advertencias de Streamlit cuando el valor también se modifica desde `st.session_state`.
 - Las claves de los controles de las páginas empiezan con `p_`; las de los lugares son `nivel`, `metro_tipo`, `metro_estado`, `mun_estado`, `mun_metro_<estado>` y `sel_<contexto>`. `lugares.conservar_widgets` las vuelve a asignar en cada ejecución para que se conserven al cambiar de sección, incluso en las secciones que no muestran ese control (por ejemplo, la lista de lugares en *Tipos de delito*).
-- Cuando las opciones de un control dependen de la selección (por ejemplo, el lugar en *Tipos de delito*), la página verifica que el valor guardado siga siendo válido antes de dibujar el control.
-- Los botones **Todos**, **Top 10** y **Ninguno** usan `on_click=componentes.poner`.
+- Cuando las opciones de un control dependen de la selección (por ejemplo, el subtipo según el tipo de delito), se verifica que el valor guardado siga siendo válido antes de dibujar el control.
+- Las opciones «Todos los delitos», «Todos los subtipos» y «Todas las modalidades» son textos y no `None`: Streamlit interpreta `None` como «sin elegir» y mostraría un texto genérico en inglés al volver a la sección.
+- Los botones **Todos**, **10 más poblados** y **Ninguno** usan `on_click=componentes.poner`.
 
 ## Actualización
 
@@ -75,14 +80,18 @@ La aplicación se prueba con Python 3.10 y 3.12, y con Streamlit 1.50 o posterio
 - No pasar `width=` a `st.altair_chart` (no existe en Streamlit 1.50).
 - Convertir explícitamente a `float64` las columnas que mezclan población y valores faltantes (pandas 3 es más estricto con los tipos).
 - Un `select_slider` de rango requiere el argumento `value`; su elección se guarda en una clave aparte.
+- Mapas: Streamlit 1.50 convierte a Arrow los datos del nivel superior de una gráfica, lo que descompone la geometría GeoJSON (las versiones recientes la detectan y la dejan intacta). `geografia.mostrar` pasa esos datos a las capas, que Streamlit envía sin cambios. Los anillos de los polígonos deben ir en el sentido que espera d3 (exterior en el de las manecillas del reloj); `herramientas/generar_mapas.py` los orienta.
+- En `AppTest`, las gráficas de Altair son elementos `arrow_vega_lite_chart` en Streamlit 1.50 y `vega_lite_chart` en versiones recientes.
+- Streamlit no informa el ancho de la pantalla; `componentes.es_movil` usa el navegador (`st.context.headers`) para ajustar en teléfonos la altura de los mapas y las etiquetas del mapa de calor.
 
 ## Pruebas
 
 `tests/sinteticos.py` genera archivos con el mismo formato que los del SESNSP (histórico en Windows-1252 y RNID en UTF-8 con BOM) y la tabla de CONAPO, con municipios reales y cifras aleatorias. `tests/conftest.py` los procesa con el mismo flujo que usa la aplicación en una carpeta temporal, sin internet.
 
 - `test_descarga.py`: lectura de archivos, codificaciones, último mes publicado, unión de series, catálogo de metodologías, búsqueda de enlaces, formas de descarga directa (incluido el reintento cuando el servidor devuelve una página web), copia de respaldo y validación del periodo cubierto.
-- `test_procesamiento.py`: exclusiones, sumas por unidad, tasas, metrópolis, periodos incompletos y tablas.
-- `test_app.py`: la aplicación completa con `streamlit.testing.v1.AppTest` en todos los niveles y secciones.
+- `test_procesamiento.py`: exclusiones, sumas por unidad, tasas, metrópolis, periodos incompletos, tablas, orden de las opciones del filtro de delito y nivel de desglose.
+- `test_geografia.py`: límites completos de los 32 estados y 2,478 municipios, puntos interiores y orientación de los anillos.
+- `test_app.py`: la aplicación completa con `streamlit.testing.v1.AppTest` en todos los niveles y secciones, incluidos los mapas de cada nivel y la comparación de varios lugares en *Tipos de delito*.
 
 Las páginas se registran con `st.Page(url_path=...)`; para cambiar de sección en `AppTest` se asigna el hash del `url_path` (ver `tests/test_app.py`).
 
@@ -91,5 +100,5 @@ Las páginas se registran con `st.Page(url_path=...)`; para cambiar de sección 
 1. Crear `incidencia/paginas/nueva.py` con una función `pagina(d)`.
 2. Registrarla en el diccionario `paginas` de `incidencia/app.py` con `st.Page(..., url_path="nueva")`.
 3. Iniciar con `componentes.encabezado(titulo, descripcion)` y `ctx = lugares.recuadro_lugares(d, uso)` (terminar si devuelve `None`); agrupar el delito y las opciones en `with componentes.panel_opciones():`, con `componentes.filtro_delito` primero y `componentes.resumen_ajustes(...)` al final; después de cada gráfica, agregar `componentes.nota_lectura(...)`.
-4. Agregar una tarjeta en `SECCIONES` de `incidencia/paginas/inicio.py`.
-5. Agregar el `url_path` a `PAGINAS` en `tests/test_app.py`.
+4. Agregar su tarjeta en `SECCIONES` de `incidencia/paginas/inicio.py` (qué muestra y el texto del botón) y, si corresponde, una función `_dato_<clave>` que devuelva el dato actual del país; `datos_destacados` lo calcula una vez por publicación de los datos.
+5. Agregar el `url_path` a `PAGINAS` (y a `ANALISIS` si usa el filtro de delito) en `tests/test_app.py`.

@@ -2,6 +2,35 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.8.0] - 2026-12-21
+
+### Añadido
+
+- Sección *Mapa*: tasa por 100 mil habitantes, número de delitos o cambio % anual en el mapa, con el filtro de delito y el periodo. En Estados y en Municipios (los de un estado) cada área se colorea según el valor; en Zonas metropolitanas cada metrópoli es un círculo cuyo tamaño indica la población. El cambio anual usa rojo para los aumentos y azul para las disminuciones; los lugares sin cifras aparecen en gris. Al colocar el cursor se muestran las cifras de cada lugar; la tabla de datos se descarga en CSV.
+- Límites de estados y municipios del INEGI (Marco Geoestadístico, diciembre de 2025), simplificados e incluidos en `incidencia/catalogos/mapas/` (0.7 MB). `herramientas/generar_mapas.py` los regenera desde el servicio web del INEGI.
+- *Inicio*: tarjeta de *Mapa* con el número de estados cuya tasa supera la nacional. Las cinco tarjetas se distribuyen en dos filas.
+
+### Cambiado
+
+- *Tipos de delito* compara el delito elegido entre varios estados, zonas metropolitanas o municipios (lista de lugares con los botones *Todos*, *10 más poblados* y *Ninguno*), en lugar de analizar un solo lugar: barras por lugar frente a la referencia y un mapa de calor con cada subtipo o modalidad del delito en cada lugar. Indicadores: tasa, número de delitos o cambio % anual.
+- Filtro de delito en una sola fila: *Tipo de delito*, *Subtipo* y *Modalidad*, ordenados del más al menos frecuente en el país en los últimos 12 meses y con búsqueda al escribir. El subtipo y la modalidad aparecen solo cuando el delito elegido los tiene; un tipo con un único subtipo del mismo nombre (por ejemplo, *Feminicidio*) pasa directamente a sus modalidades.
+- Se retira el control *Nivel de detalle* de *Tipos de delito* y *Delitos al alza*: el nivel en que se dividen los delitos se deduce del delito elegido (por ejemplo, los subtipos de *Robo*). *Delitos al alza* presenta sus opciones en una fila.
+- Redacción formal en toda la aplicación: botones de *Inicio* con «Consultar…» (*Consultar la clasificación* en lugar de *Ver el ranking*), «Lectura de la gráfica», «10 más poblados» en lugar de «Top 10», «Aumento» y «Disminución» en las leyendas y «Otros lugares» para los lugares agrupados.
+- En teléfonos, los mapas son más bajos y el mapa de calor de *Tipos de delito* usa etiquetas más cortas, para que se lean completos.
+- *Guía y metodología*: fuente de los límites geográficos y criterios de los mapas.
+
+### Corregido
+
+- Gráficas de barras con pocos lugares: las barras y sus nombres ya no se enciman, y las cifras negativas se muestran fuera de la barra.
+
+## [2.7.0] - 2026-12-20
+
+### Cambiado
+
+- *Inicio*: las tarjetas de las secciones de análisis pasan al principio de la página, antes del panorama nacional, para entrar a cada sección desde la primera pantalla.
+- Cada tarjeta indica con precisión lo que muestra la sección y sus opciones principales, incluye un dato actual del país que esa sección permite consultar (por ejemplo, el estado con la tasa más alta en los últimos 12 meses o el delito con el mayor aumento reciente) y termina con un botón con la acción concreta (*Ver el ranking*, *Ver las series*, *Ver la composición*, *Ver los aumentos*). Las tarjetas tienen la misma altura y el botón queda alineado abajo.
+- Los datos de las tarjetas se calculan una vez por publicación del SESNSP.
+
 ## [2.6.0] - 2026-12-20
 
 ### Cambiado

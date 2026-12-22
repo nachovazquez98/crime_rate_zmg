@@ -59,7 +59,7 @@ def _ajustes_comparar(d: dp.Datos, ctx) -> dict:
     st.session_state["evo_anios"] = (desde, hasta)
     ui.inicial("p_evo_referencia", True)
     con_referencia = c5.checkbox("Incluir la referencia", key="p_evo_referencia")
-    pista = ("Con muchos lugares, el mapa de calor (una fila por lugar) se lee mejor que las líneas."
+    pista = ("Con muchos lugares, el mapa de calor (una fila por lugar) facilita la lectura."
              if grafica == "Líneas" and len(ctx.seleccion) > 8 else "")
     return {"indicador": indicador, "periodo": periodo, "grafica": grafica, "desde": desde, "hasta": hasta,
             "con_referencia": con_referencia,
@@ -139,9 +139,9 @@ def _aporte(d: dp.Datos, ctx) -> None:
     st.subheader(f"Aporte de cada {ctx.singular} al total de delitos")
     ui.streamgraph(conteos, f"{ctx.delito}: aporte de cada {ctx.singular}", d.cambio_metodologia)
     ui.nota_lectura(
-        f"Cada franja es {ctx.g('un', 'una')} {ctx.singular}; mientras más ancha, más delitos aporta. La altura "
-        "total es la suma de los lugares elegidos; los que no están entre los 10 con más delitos se agrupan en "
-        "*Resto*.")
+        f"Cada franja corresponde a {ctx.g('un', 'una')} {ctx.singular}; su ancho es proporcional a los delitos "
+        "que aporta. La altura total es la suma de los lugares elegidos; los que no se encuentran entre los 10 "
+        "con más delitos se agrupan en *Otros lugares*.")
     ultimos = conteos.iloc[-12:].sum().sort_values(ascending=False)
     participacion = (ultimos / ultimos.sum() * 100).round(1).rename("% de los delitos (últimos 12 meses)")
     st.subheader("Participación en los últimos 12 meses")

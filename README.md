@@ -12,8 +12,10 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 
 - **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
 - **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
-- **Selección rápida.** Botones **Todos**, **Top 10** (los diez lugares con más población) y **Ninguno**.
-- **Filtro de delitos.** Tipo, subtipo y modalidad, al inicio del recuadro **2. Ajustes** de cada sección de análisis; el subtipo y la modalidad aparecen solo después de elegir el tipo. La elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
+- **Mapas.** Tasa, número de delitos o cambio anual de cada estado, de los municipios de un estado o de las metrópolis, con los límites del Marco Geoestadístico del INEGI.
+- **Comparación del mismo delito entre varios lugares.** Varios estados, metrópolis o municipios a la vez, con un mapa de calor de las subcategorías del delito en cada lugar.
+- **Selección rápida.** Botones **Todos**, **10 más poblados** y **Ninguno**.
+- **Filtro de delitos.** Tipo, subtipo y modalidad en una sola fila, al inicio del recuadro **2. Ajustes** de cada sección de análisis, ordenados del más al menos frecuente en el país y con búsqueda al escribir; el subtipo y la modalidad aparecen solo cuando el delito elegido los tiene. La elección se conserva al cambiar de sección. Solo ofrece las categorías vigentes: las de la metodología anterior se unen a su equivalente de 2026, de modo que cada serie es continua.
 - **Tasas por cada 100 mil habitantes**, calculadas con la población mensual interpolada de CONAPO.
 - **Unión de metodologías.** Integra la serie histórica 2015-2025 y la serie 2026 del Registro Nacional de Incidencia Delictiva (RNID), y señala el cambio en las gráficas.
 - **Diseño paso a paso.** Cada sección de análisis sigue el mismo orden: una frase sobre lo que muestra, el recuadro **1. Lugares**, el recuadro **2. Ajustes** con una línea que explica solo lo elegido, el resultado y una indicación breve de cómo leerlo. Sin ventanas ocultas: toda la información está a la vista, pero no toda a la vez. Las tablas se descargan en formato CSV.
@@ -25,10 +27,11 @@ El menú superior cambia de sección; la aplicación no tiene barra lateral. Cad
 
 | Sección | Contenido |
 |---|---|
-| Inicio | Presentación de la herramienta, panorama nacional e instrucciones de uso |
+| Inicio | Una tarjeta por sección de análisis (qué muestra, un dato actual del país y un botón para abrirla), panorama nacional e instrucciones de uso |
+| Mapa | Tasa, número de delitos o cambio anual en el mapa: áreas por estado o por municipio de un estado y círculos por metrópoli (tamaño según la población) |
 | Comparar lugares | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual |
 | Evolución en el tiempo | Series mensuales, trimestrales, semestrales o anuales; tendencia y estacionalidad; aportación de cada lugar al total |
-| Tipos de delito | Composición de los delitos de un lugar y variación de cada categoría respecto al año anterior |
+| Tipos de delito | Un delito comparado entre varios lugares (barras) y cada una de sus subcategorías en cada lugar (mapa de calor), por tasa, número o cambio anual |
 | Delitos al alza | Delitos con mayor aumento en los meses recientes frente al periodo inmediato anterior |
 | Guía y metodología | Fuentes, definiciones, criterios de cálculo y limitaciones |
 
@@ -90,21 +93,33 @@ Estos comandos permiten programar la actualización en un servidor (por ejemplo,
 │   ├── procesamiento.py       Carga de datos, unidades de análisis, series, tasas y tablas
 │   ├── componentes.py         Gráficas, controles y textos compartidos
 │   ├── lugares.py             Recuadro «1. Lugares»: nivel de análisis y selección de lugares
+│   ├── geografia.py           Límites de estados y municipios y mapas de la sección Mapa
 │   ├── app.py                 Navegación entre secciones
 │   ├── paginas/               Una función `pagina` por sección
 │   └── catalogos/
-│       └── metropolis_2020.csv   Delimitación Metrópolis de México 2020
+│       ├── metropolis_2020.csv   Delimitación Metrópolis de México 2020
+│       └── mapas/                Límites simplificados del INEGI (estados y municipios, GeoJSON comprimido)
+├── herramientas/
+│   └── generar_mapas.py       Regenera los límites desde el servicio del INEGI
 ├── tests/                     Pruebas automáticas con datos sintéticos (sin internet)
 ├── docs/                      Metodología y arquitectura
 ├── requirements.txt           Dependencias
 └── pyproject.toml             Metadatos del paquete y configuración de herramientas
 ```
 
+## Límites geográficos
+
+Los archivos de `incidencia/catalogos/mapas/` se generan con [`herramientas/generar_mapas.py`](herramientas/generar_mapas.py), que descarga los municipios de los 32 estados del servicio web del INEGI y los simplifica con [mapshaper](https://github.com/mbloch/mapshaper) (requiere Node.js). Solo es necesario volver a ejecutarlo si el INEGI publica una nueva versión del Marco Geoestadístico:
+
+```bash
+python herramientas/generar_mapas.py
+```
+
 ## Pruebas
 
 ```bash
 pip install -r requirements.txt pytest ruff
-pytest              # 41 pruebas; generan datos sintéticos y no requieren internet
+pytest              # 87 pruebas; generan datos sintéticos y no requieren internet
 ruff check .
 ```
 
@@ -121,6 +136,7 @@ Las pruebas también se ejecutan en GitHub Actions con Python 3.10 y 3.12 en cad
 - **Delitos:** [Datos abiertos de incidencia delictiva del SESNSP](https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva), cifras municipales del fuero común.
 - **Población:** CONAPO, [Reconstrucción y proyecciones de la población de los municipios de México 1990-2040](https://www.gob.mx/conapo/documentos/reconstruccion-y-proyecciones-de-la-poblacion-de-los-municipios-de-mexico-1990-2040).
 - **Zonas metropolitanas:** SEDATU, CONAPO e INEGI, [Metrópolis de México 2020](https://www.datos.gob.mx/dataset/metropolis_mexico_2020) ([documento](https://www.gob.mx/cms/uploads/sedatu/MM2020_06022024.pdf)).
+- **Límites de estados y municipios:** INEGI, [Marco Geoestadístico](https://www.inegi.org.mx/temas/mg/) (diciembre de 2025), obtenidos del [servicio web de catálogos](https://www.inegi.org.mx/servicios/catalogoUnico.html) y simplificados para su visualización. Fuente: INEGI, conforme a sus [términos de libre uso](https://www.inegi.org.mx/inegi/terminos.html).
 
 ## Limitaciones principales
 

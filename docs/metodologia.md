@@ -23,6 +23,7 @@ El miedo al delito, definido como el sentimiento de inseguridad general de la po
 | [SESNSP, datos abiertos de incidencia delictiva](https://www.gob.mx/sesnsp/acciones-y-programas/datos-abiertos-de-incidencia-delictiva) | Delitos del fuero común por municipio, mes, bien jurídico, tipo, subtipo y modalidad | Conteos de delitos |
 | [CONAPO, proyecciones municipales 1990-2040](https://www.gob.mx/conapo/documentos/reconstruccion-y-proyecciones-de-la-poblacion-de-los-municipios-de-mexico-1990-2040) | Población a mitad de año por municipio, sexo y grupo de edad | Denominador de las tasas |
 | [SEDATU, CONAPO e INEGI, Metrópolis de México 2020](https://www.datos.gob.mx/dataset/metropolis_mexico_2020) | 92 metrópolis y sus 421 municipios | Agrupación de municipios en metrópolis |
+| [INEGI, Marco Geoestadístico (diciembre de 2025)](https://www.inegi.org.mx/temas/mg/) | Límites de los 32 estados y 2,478 municipios ([servicio web](https://www.inegi.org.mx/servicios/catalogoUnico.html)) | Mapas de la sección *Mapa* |
 
 **Descarga automática.** El SESNSP cambia cada mes los enlaces de sus archivos, por lo que la aplicación lee la página de datos abiertos y selecciona los enlaces cuyo texto corresponde a *incidencia delictiva municipal del fuero común (delitos)* desde 2015. Se excluyen los archivos de víctimas, los tableros y los diccionarios. Los archivos se descargan desde SharePoint, se procesan y se eliminan; solo se conservan los datos procesados. El SESNSP no publica siempre el mismo tipo de enlace (enlaces para compartir o enlaces copiados del explorador de OneDrive, con token de invitado); para cada uno se prueban dos formas de descarga directa y se descarta cualquier respuesta que sea una página web en lugar del archivo. Si ninguna funciona, el flujo diario de GitHub Actions lo detecta y abre un aviso en el repositorio.
 
@@ -74,7 +75,7 @@ En los rankings se usa un periodo de 12 meses, por lo que la tasa es anual. En *
 
 **Agregación por periodo.** Las series mensuales se agregan por trimestre, semestre o año sumando los delitos y promediando la población. El último periodo se omite si no tiene todos sus meses publicados.
 
-**Periodos de comparación (Comparar lugares y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
+**Periodos de comparación (Mapa, Comparar lugares y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
 
 ```
 cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / delitos del mismo periodo un año antes × 100
@@ -93,11 +94,14 @@ cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / d
 - **Registros sin municipio especificado.** Las claves *No especificado* y *Otros municipios* (terminación 990-999) se excluyen. Representan alrededor del 0.4 % del total nacional, con mayor peso en algunos estados (por ejemplo, Oaxaca). Por ello, los totales estatales pueden ser ligeramente menores que los oficiales; la aplicación muestra el porcentaje excluido.
 - **Población.** Las proyecciones de CONAPO están conciliadas con los censos y pueden diferir ligeramente del Censo de Población y Vivienda 2020.
 - **Lugares con poca población.** Pocos delitos pueden producir tasas muy altas. La sección *Comparar lugares* incluye un filtro de población mínima.
+- **Mapas.** Los límites del INEGI se simplificaron (se conserva alrededor del 3 % de los vértices, sin separar los límites compartidos) para que los mapas carguen rápido; no son aptos para mediciones. Cada metrópoli se representa con un círculo ubicado en el promedio de los puntos interiores de sus municipios, ponderado por su población, y su tamaño es proporcional a la población. Los municipios sin población de CONAPO aparecen en gris en el mapa de tasas.
+- **Orden del filtro de delito.** Las opciones se ordenan por el número de delitos registrados en el país en los últimos 12 meses publicados; el orden puede cambiar con cada publicación.
 
 ## 7. Referencias
 
 - Instituto Nacional de Estadística y Geografía (2026). *Encuesta Nacional de Victimización y Percepción sobre Seguridad Pública (ENVIPE) 2026*.
 - Instituto Nacional de Estadística y Geografía. *Encuesta Nacional de Victimización de Empresas 2020*.
 - SEDATU, CONAPO e INEGI (2024). *Metrópolis de México 2020*.
+- Instituto Nacional de Estadística y Geografía (2025). *Marco Geoestadístico*, diciembre de 2025.
 - Espinosa, A., Hernández, J., Leal, R. y Ramos, G. *Las determinantes del crimen en México*.
 - Jiménez Ornelas, R. A. *La cifra negra de la delincuencia en México: sistema de encuestas sobre victimización*.

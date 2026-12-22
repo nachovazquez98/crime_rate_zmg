@@ -1,4 +1,6 @@
 """La app completa con AppTest: cada página y cada nivel deben mostrarse sin errores."""
+import json
+
 import pytest
 from streamlit.navigation import page as modulo_pagina
 from streamlit.testing.v1 import AppTest
@@ -7,7 +9,7 @@ from conftest import RAIZ
 from incidencia.lugares import SIN_METROPOLI
 
 # Inicio y la Guía van primero para que cada recorrido termine en una sección con el recuadro de lugares.
-PAGINAS = ["inicio", "guia", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
+PAGINAS = ["inicio", "guia", "mapa", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
 _hash = getattr(modulo_pagina, "calc_hash", None) or modulo_pagina.calc_md5
 
 
@@ -78,7 +80,7 @@ def test_zonas_metropolitanas(app):
     # Concordancia de género: «las zonas metropolitanas», no «los zonas metropolitanas».
     ir(app, "delitos-al-alza")
     assert "Todas las zonas metropolitanas" in app.radio(key="p_alza_alcance").options
-    for pagina in ["comparar", "evolucion", "delitos-al-alza"]:
+    for pagina in ["mapa", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]:
         ir(app, pagina)
         textos = [e.value for e in [*app.caption, *app.markdown]]
         assert not any(m in t for t in textos for m in ("los zonas", "un zona ", "zonas metropolitanas elegidos")), pagina
@@ -145,7 +147,7 @@ def test_municipio_sin_poblacion(app):
     sin_errores(app, "Villa de Pozos › tendencia")
 
 
-ANALISIS = ["comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
+ANALISIS = ["mapa", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
 
 
 def test_el_delito_se_elige_en_las_secciones_de_analisis(app):
@@ -163,9 +165,10 @@ def test_el_filtro_solo_ofrece_categorias_vigentes(app):
     assert "Violación simple" not in opciones, "ahora es subtipo de Violación"
     assert not [o for o in opciones if "(" in o]
     app.selectbox(key="p_delito_tipo").set_value("Extorsión").run()
+    # De la más a la menos frecuente en el país.
     assert app.selectbox(key="p_delito_subtipo_Extorsión").options == ["Todos los subtipos",
-                                                                       "Extorsión por otros medios",
-                                                                       "Extorsión presencial"]
+                                                                       "Extorsión presencial",
+                                                                       "Extorsión por otros medios"]
     ir(app, "tipos-de-delito")
     sin_errores(app, "Extorsión › tipos de delito")
     assert [c for c in app.caption if "Clasificación anterior:** «Extorsión» reúne" in c.value]
@@ -265,15 +268,10 @@ def test_sin_barra_lateral_y_lugares_dentro_de_cada_seccion(app):
 
 def test_cada_seccion_muestra_solo_los_controles_de_lugares_que_usa(app):
     multiselect = lambda at: [m.key for m in at.multiselect if m.key and m.key.startswith("sel_")]  # noqa: E731
-    assert multiselect(ir(app, "comparar")) == ["sel_estados"]
-    assert multiselect(ir(app, "evolucion")) == ["sel_estados"]
-    # Tipos de delito analiza un solo lugar: sin lista de lugares, con el selector «Lugar».
-    ir(app, "tipos-de-delito")
-    assert not multiselect(app)
-    assert app.selectbox(key="p_del_lugar_estados").value == "Nacional"
-    app.selectbox(key="p_del_lugar_estados").set_value("Jalisco").run()
-    sin_errores(app, "Tipos de delito › Jalisco")
-    assert any(s.value == "Delitos más frecuentes: Jalisco" for s in app.subheader)
+    for url in ["comparar", "evolucion", "tipos-de-delito"]:
+        assert multiselect(ir(app, url)) == ["sel_estados"], url
+    # El mapa muestra todos los lugares del nivel: sin lista de lugares.
+    assert not multiselect(ir(app, "mapa"))
     # Delitos al alza: la lista aparece solo con «Selección».
     ir(app, "delitos-al-alza")
     assert multiselect(app) == ["sel_estados"]
@@ -281,6 +279,15 @@ def test_cada_seccion_muestra_solo_los_controles_de_lugares_que_usa(app):
     assert not multiselect(app)
     ir(app, "comparar")
     assert len(app.multiselect(key="sel_estados").value) == 5, "la lista se conserva aunque no se muestre"
+    # Municipios en el mapa: solo el estado; la metrópoli elegida se conserva para las demás secciones.
+    app.radio(key="nivel").set_value("Municipios").run()
+    app.selectbox(key="mun_estado").set_value(14).run()
+    ir(app, "mapa")
+    assert not multiselect(app)
+    assert not [s for s in app.selectbox if (s.key or "").startswith("mun_metro_")]
+    ir(app, "comparar")
+    assert app.selectbox(key="mun_metro_14").value == "Guadalajara"
+    assert len(app.multiselect(key="sel_mun_14_Guadalajara").value) == 7
 
 
 def test_la_seleccion_se_conserva_al_pasar_por_inicio_y_guia(app):
@@ -313,3 +320,111 @@ def test_estado_sin_elegir_se_conserva_al_pasar_por_inicio(app):
     sin_errores(app, "municipios sin estado")
     assert app.selectbox(key="mun_estado").value is None
     assert any("Seleccione un estado para comparar sus municipios" in i.value for i in app.info)
+
+
+def test_inicio_tarjetas_con_dato_actual_y_boton(app):
+    ir(app, "inicio")
+    assert [b.key for b in app.button if (b.key or "").startswith("ir_")] == [
+        "ir_mapa", "ir_comparar", "ir_evolucion", "ir_delitos", "ir_alza"]
+    datos = [c.value for c in app.caption if c.value.startswith("**Dato actual.**")]
+    assert len(datos) == 5, datos
+    assert [b.label for b in app.button if (b.key or "").startswith("ir_")][1] == "Consultar la clasificación"
+    app.button(key="ir_alza").click().run()
+    sin_errores(app, "botón de la tarjeta")
+    assert app.title[0].value == "Delitos al alza"
+    ir(app, "inicio").button(key="ir_mapa").click().run()
+    assert app.title[0].value == "Mapa"
+
+
+def test_periodos_del_dato_de_inicio():
+    import pandas as pd
+
+    from incidencia.paginas.inicio import _cantidad, _meses
+    mes = pd.Timestamp
+    assert _meses(mes("2026-11-01"), mes("2026-11-01")) == "en noviembre de 2026"
+    assert _meses(mes("2026-09-01"), mes("2026-11-01")) == "de septiembre a noviembre de 2026"
+    assert _meses(mes("2025-12-01"), mes("2026-02-01")) == "de diciembre de 2025 a febrero de 2026"
+    assert _cantidad(2_007_736, "delitos") == "2.01 millones de delitos"
+    assert _cantidad(12_345, "delitos") == "12,345 delitos"
+    assert _cantidad(1_653_418) == "1.65 millones"
+
+
+# ----------------------------------------------------------------------------- Mapa y Tipos de delito
+
+def graficas(at: AppTest) -> list:
+    """Especificación de cada gráfica de Altair (el nombre del elemento cambió en Streamlit 1.51)."""
+    elementos = at.get("vega_lite_chart") + at.get("arrow_vega_lite_chart")
+    return [json.loads(g.proto.spec) for g in elementos]
+
+
+def areas_del_mapa(at: AppTest) -> list:
+    """Propiedades de cada área del mapa de coropletas (estados o municipios)."""
+    spec = graficas(at)[0]
+    assert "data" not in spec and "datasets" not in spec, "la geometría debe ir dentro de la capa (Streamlit 1.50)"
+    return [f["properties"] for f in spec["layer"][0]["data"]["values"]]
+
+
+@pytest.mark.parametrize("indicador", ["Tasa por 100 mil hab.", "Número de delitos", "Cambio % anual"])
+def test_mapa_de_estados(app, indicador):
+    ir(app, "mapa")
+    app.radio(key="p_mapa_indicador").set_value(indicador).run()
+    sin_errores(app, f"mapa › {indicador}")
+    areas = areas_del_mapa(app)
+    assert len(areas) == 32, "se dibujan todos los estados"
+    con_cifras = {a["nombre"] for a in areas if a["valor"] is not None}
+    assert {"Aguascalientes", "Jalisco", "San Luis Potosí"} <= con_cifras
+    assert "Sin cifras" in {a["nombre"] for a in areas}, "los estados sin datos sintéticos van en gris"
+    assert any("Nacional:" in c.value for c in app.caption), "el valor de referencia se indica junto al periodo"
+    assert len(app.dataframe) == 1
+
+
+def test_mapa_de_municipios_pide_el_estado(app):
+    ir(app, "mapa")
+    app.radio(key="nivel").set_value("Municipios").run()
+    assert any("Seleccione un estado" in i.value for i in app.info)
+    assert not graficas(app)
+    app.selectbox(key="mun_estado").set_value(14).run()
+    sin_errores(app, "mapa › municipios de Jalisco")
+    areas = areas_del_mapa(app)
+    assert len(areas) == 125 and {a["cve_ent"] for a in areas} == {14}, "todos los municipios de Jalisco"
+    zapopan = next(a for a in areas if a["cve_mun"] == 14120)
+    assert zapopan["nombre"] == "Zapopan" and zapopan["valor"] > 0
+    # Un municipio sin población de CONAPO tiene delitos, pero no tasa.
+    app.selectbox(key="mun_estado").set_value(24).run()
+    pozos = next(a for a in areas_del_mapa(app) if a["cve_mun"] == 24059)
+    assert pozos["valor"] is None and pozos["delitos"] > 0
+
+
+def test_mapa_de_metropolis(app):
+    ir(app, "mapa")
+    app.radio(key="nivel").set_value("Zonas metropolitanas").run()
+    for indicador in ["Tasa por 100 mil hab.", "Cambio % anual"]:
+        app.radio(key="p_mapa_indicador").set_value(indicador).run()
+        sin_errores(app, f"mapa › metrópolis › {indicador}")
+        assert len(graficas(app)) == 1 and "layer" in graficas(app)[0], "círculos sobre los estados"
+    nombres = set(app.dataframe[0].value["nombre"])
+    assert {"Guadalajara", "La Laguna"} <= nombres
+    app.selectbox(key="metro_estado").set_value(14).run()
+    sin_errores(app, "mapa › metrópolis de Jalisco")
+    assert "La Laguna" not in set(app.dataframe[0].value["nombre"])
+
+
+def test_tipos_de_delito_compara_varios_lugares(app):
+    ir(app, "tipos-de-delito")
+    assert len(app.multiselect(key="sel_estados").value) == 5
+    subtitulos = lambda: [s.value for s in app.subheader]  # noqa: E731
+    assert "Todos los delitos: comparación entre lugares" in subtitulos()
+    assert "Subcategorías de todos los delitos por lugar" in subtitulos()
+    assert len(graficas(app)) == 2, "barras por lugar y mapa de calor"
+    for indicador in ["Número de delitos", "Cambio % anual", "Tasa por 100 mil hab."]:
+        app.radio(key="p_del_indicador").set_value(indicador).run()
+        sin_errores(app, f"tipos de delito › {indicador}")
+    app.selectbox(key="p_delito_tipo").set_value("Robo").run()
+    assert "Subcategorías de Robo por lugar" in subtitulos()
+    # Un subtipo con una sola modalidad no tiene subcategorías: solo la comparación entre lugares.
+    app.selectbox(key="p_delito_subtipo_Robo").set_value("Robo a casa habitación").run()
+    sin_errores(app, "Robo a casa habitación")
+    assert len(graficas(app)) == 1 and not [s for s in subtitulos() if s.startswith("Subcategorías")]
+    assert any("no tiene subcategorías" in c.value for c in app.caption)
+    app.button(key="ninguno_estados").click().run()
+    assert any("Seleccione al menos un estado" in i.value for i in app.info)

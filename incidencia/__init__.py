@@ -8,4 +8,4 @@ Módulos:
 * ``lugares``: recuadro «1. Lugares» de cada sección de análisis (qué se compara y qué lugares).
 * ``app`` y ``paginas``: la app de Streamlit.
 """
-__version__ = "2.6.0"
+__version__ = "2.8.0"

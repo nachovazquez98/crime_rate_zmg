@@ -78,6 +78,7 @@ class Contexto:
     ids: Optional[tuple] = None    # filtro de delito de la sección (None = todos)
     delito: str = "Todos los delitos"
     clave: str = field(default="")  # identifica el contexto, para las claves de los widgets
+    nivel_delito: Optional[str] = None  # nivel del delito elegido: "tipo", "subtipo", "modalidad" o None (todos)
 
     def unidad(self, nombre: str) -> Unidad:
         if nombre == self.referencia.nombre:
@@ -446,6 +447,56 @@ def catalogo_vigente(d: Datos) -> pd.DataFrame:
     """
     cat = d.catalogo
     return cat[cat["en_rnid"]] if d.cambio_metodologia is not None and cat["en_rnid"].any() else cat
+
+
+@st.cache_resource(max_entries=2, show_spinner=False)
+def _frecuencias(marca: str) -> dict:
+    """Delitos de los últimos 12 meses en el país por tipo, por (tipo, subtipo) y por (tipo, subtipo, modalidad)."""
+    d = cargar_datos(marca)
+    # Se cuentan también los meses de la metodología anterior: sus categorías ya llevan el nombre vigente.
+    cat = d.catalogo
+    recientes = d.delitos[d.delitos["fecha"] > d.fechas[-1] - pd.DateOffset(months=12)]
+    por_id = recientes.groupby("id_delito")["delitos"].sum().reindex(cat.index, fill_value=0)
+    datos = cat[NIVELES_CATALOGO].assign(delitos=por_id)
+    vigente = catalogo_vigente(d)
+    frecuencias = {}
+    for i, nivel in enumerate(NIVELES_CATALOGO):
+        columnas = NIVELES_CATALOGO[:i + 1]
+        claves = vigente[columnas].drop_duplicates()
+        indice = pd.MultiIndex.from_frame(claves) if len(columnas) > 1 else pd.Index(claves[nivel], name=nivel)
+        frecuencias[nivel] = datos.groupby(columnas)["delitos"].sum().reindex(indice, fill_value=0).sort_index()
+    return frecuencias
+
+
+def opciones_delito(d: Datos, tipo: Optional[str] = None, subtipo: Optional[str] = None) -> list:
+    """Opciones del filtro de delito, de la más a la menos frecuente en el país en los últimos 12 meses.
+
+    Sin argumentos, los tipos; con ``tipo``, sus subtipos; con ``tipo`` y ``subtipo``, sus modalidades.
+    """
+    frecuencias = _frecuencias(d.marca)
+    if tipo is None:
+        serie = frecuencias["tipo"]
+    elif subtipo is None:
+        serie = frecuencias["subtipo"].loc[tipo]
+    else:
+        serie = frecuencias["modalidad"].loc[(tipo, subtipo)]
+    orden = serie.reset_index().set_axis(["nombre", "delitos"], axis=1)
+    return orden.sort_values(["delitos", "nombre"], ascending=[False, True])["nombre"].tolist()
+
+
+def nivel_desglose(d: Datos, ids, nivel_delito: Optional[str], sin_filtro: str = "tipo") -> Optional[str]:
+    """Nivel en que se dividen los delitos elegidos: el siguiente con más de una categoría.
+
+    Sin filtro de delito se usa ``sin_filtro``. Devuelve None si el delito elegido no tiene subcategorías.
+    """
+    if nivel_delito is None:
+        return sin_filtro
+    cat = catalogo_vigente(d)
+    cat = cat[cat.index.isin(ids)]
+    for nivel in NIVELES_CATALOGO[NIVELES_CATALOGO.index(nivel_delito) + 1:]:
+        if cat[f"etiqueta_{nivel}"].nunique() > 1:
+            return nivel
+    return None
 
 
 def solo_desde_cambio(d: Datos, ids) -> bool:

@@ -17,6 +17,15 @@ def _ventana_inicial(d: dp.Datos) -> str:
     return "1 mes"
 
 
+def _texto_nivel(ctx, nivel: str) -> str:
+    nombres = {"tipo": "tipos", "subtipo": "subtipos", "modalidad": "modalidades"}
+    if ctx.nivel_delito is None:
+        return "Se revisa cada subtipo de delito."
+    if nivel == ctx.nivel_delito:
+        return f"Se revisa **{ctx.delito}**, que no tiene subcategorías."
+    return f"Se revisa cada uno de los {nombres[nivel]} de **{ctx.delito}**."
+
+
 def pagina(d: dp.Datos) -> None:
     ui.encabezado("Delitos al alza",
                   "Lista los delitos que más aumentaron en los meses recientes frente a los meses inmediatamente "
@@ -27,27 +36,26 @@ def pagina(d: dp.Datos) -> None:
 
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        c1, c2 = st.columns([1.9, 3.7])
+        c1, c2, c3 = st.columns([2, 1.2, 1.6], vertical_alignment="bottom")
         ui.inicial("p_alza_ventana", _ventana_inicial(d))
         ventana = c1.radio("Periodo de comparación", list(VENTANAS), key="p_alza_ventana", horizontal=True)
-        ui.inicial("p_alza_nivel", "Subtipo de delito")
-        etiqueta_nivel = c2.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_alza_nivel", horizontal=True)
-        nivel = dp.NIVELES_DELITO[etiqueta_nivel]
-        c4, c5 = st.columns([1.9, 3.7])
         ui.inicial("p_alza_minimo", 20)
-        minimo = c4.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo")
+        minimo = c2.number_input("Mínimo de delitos", 1, 100_000, key="p_alza_minimo")
         ui.inicial("p_alza_referencia", True)
-        con_referencia = c5.checkbox("Incluir la referencia", key="p_alza_referencia")
+        con_referencia = c3.checkbox("Incluir la referencia", key="p_alza_referencia")
+        # Se revisan las subcategorías del delito elegido (sin filtro, los subtipos); si no tiene, el delito mismo.
+        nivel = dp.nivel_desglose(d, ctx.ids, ctx.nivel_delito, sin_filtro="subtipo") or ctx.nivel_delito
         meses = VENTANAS[ventana]
         fin = d.fechas[-1]
         inicio_actual = fin - pd.DateOffset(months=meses - 1)
         inicio_previo = inicio_actual - pd.DateOffset(months=meses)
         fin_previo = inicio_actual - pd.DateOffset(months=1)
         ui.resumen_ajustes(
-            f"Se compara **{dp.mes_texto(inicio_actual)} – {dp.mes_texto(fin)}** contra "
+            f"Se compara **{dp.mes_texto(inicio_actual)} – {dp.mes_texto(fin)}** con "
             f"**{dp.mes_texto(inicio_previo)} – {dp.mes_texto(fin_previo)}**.",
+            _texto_nivel(ctx, nivel),
             f"Solo se incluyen los casos con al menos {int(minimo):,} delitos en alguno de los dos periodos: con "
-            "pocos delitos, los porcentajes exageran (pasar de 1 a 3 casos es +200 %).")
+            "pocos delitos, los porcentajes exageran (un aumento de 1 a 3 casos equivale a +200 %).")
 
     unidades = list(ctx.seleccionadas)
     if con_referencia:
@@ -93,7 +101,8 @@ def pagina(d: dp.Datos) -> None:
     ui.boton_csv(vista, "delitos_al_alza", indice=False)
 
     ui.inicial("p_alza_graficas", False)
-    mostrar = st.toggle("Mostrar gráficas de los primeros renglones (últimos tres años)", key="p_alza_graficas")
+    mostrar = st.toggle("Mostrar la serie mensual de los primeros delitos de la lista (últimos tres años)",
+                        key="p_alza_graficas")
     if mostrar:
         maximo = min(20, len(tabla))
         n = 1

@@ -1,5 +1,4 @@
-"""Página Tipos de delito: qué delitos pesan más en un lugar y cómo han cambiado."""
-import altair as alt
+"""Página Tipos de delito: un delito y sus subcategorías comparados entre varios lugares."""
 import pandas as pd
 import streamlit as st
 
@@ -7,82 +6,141 @@ from incidencia import componentes as ui
 from incidencia import lugares
 from incidencia import procesamiento as dp
 
+# Indicador: (columna, formato). La tasa lleva un decimal porque las subcategorías tienen tasas pequeñas.
+INDICADORES = {"Tasa por 100 mil hab.": ("tasa", ",.1f"), "Número de delitos": ("delitos", ",.0f"),
+               "Cambio % anual": ("cambio_pct", "+,.1f")}
+DESCRIPCION_INDICADORES = {
+    "Tasa por 100 mil hab.": "**Tasa por 100 mil hab.:** delitos por cada 100 mil habitantes; permite comparar "
+                             "lugares de distinto tamaño.",
+    "Número de delitos": "**Número de delitos:** total registrado en el periodo.",
+    "Cambio % anual": "**Cambio % anual:** variación frente a los mismos meses del año anterior.",
+}
+NOMBRE_NIVEL = {"tipo": "tipos", "subtipo": "subtipos", "modalidad": "modalidades"}
+MAXIMO_FILAS = 15     # subcategorías en el mapa de calor
+MAXIMO_LUGARES = 20   # columnas del mapa de calor (la referencia y los primeros 19 lugares elegidos)
+
 
 def pagina(d: dp.Datos) -> None:
     ui.encabezado("Tipos de delito",
-                  "Muestra qué delitos se registran más en un lugar, cuánto representa cada uno y cómo cambió "
-                  "frente al año anterior.")
-    ctx = lugares.recuadro_lugares(d, lugares.UNO)
+                  "Compara un delito y sus subcategorías entre varios lugares; por ejemplo, el robo y sus subtipos "
+                  "en varios estados.")
+    ctx = lugares.recuadro_lugares(d, lugares.GRAFICAR)
     if ctx is None:
         return
-    nombre = ctx.seleccion[0]
 
     ventanas = dp.opciones_ventana(d)
     ui.inicial("p_del_ventana", dp.ULTIMOS_12)
     if st.session_state["p_del_ventana"] not in ventanas:
         st.session_state["p_del_ventana"] = dp.ULTIMOS_12
-    ui.inicial("p_del_nivel", "Subtipo de delito")
+    ui.inicial("p_del_indicador", "Tasa por 100 mil hab.")
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        c1, c2 = st.columns([2.4, 1.1])
-        etiqueta_nivel = c1.radio("Nivel de detalle", list(dp.NIVELES_DELITO), key="p_del_nivel", horizontal=True)
-        nivel = dp.NIVELES_DELITO[etiqueta_nivel]
+        c1, c2 = st.columns([2.6, 1.2])
+        indicador = c1.radio("Indicador", list(INDICADORES), key="p_del_indicador", horizontal=True)
         opcion = c2.selectbox("Periodo", ventanas, key="p_del_ventana")
-        ui.resumen_ajustes(ui.DESCRIPCION_NIVELES_DELITO[etiqueta_nivel],
-                           f"Se desglosa **{ctx.delito}**." if ctx.ids is not None else "")
-
-    unidad = ctx.unidad(nombre)
-    tabla = dp.tabla_composicion(d, unidad, nivel, ctx.ids, opcion)
-    if tabla.empty or tabla["delitos"].sum() == 0:
-        st.info("No hay delitos registrados con los filtros actuales en ese periodo.")
+        nivel = dp.nivel_desglose(d, ctx.ids, ctx.nivel_delito)
+        ui.resumen_ajustes(DESCRIPCION_INDICADORES[indicador], _texto_desglose(ctx, nivel))
+    if not ctx.seleccion:
+        ui.pedir_seleccion(ctx)
         return
 
-    st.subheader(f"Delitos más frecuentes: {nombre}")
+    columna, formato = INDICADORES[indicador]
+    unidades = [ctx.referencia, *ctx.seleccionadas]
+    tabla = dp.tabla_comparativa(d, unidades, ctx.ids, opcion)
+    _comparacion(d, ctx, tabla, columna, indicador, formato, opcion)
+    composicion = None
+    if nivel is not None:
+        composicion = _subcategorias(d, ctx, unidades, nivel, columna, indicador, formato, opcion)
+    _datos(ctx, tabla, composicion)
+
+
+def _texto_desglose(ctx, nivel) -> str:
+    if nivel is None:
+        return f"**{ctx.delito}** no tiene subcategorías; se compara entre los lugares elegidos."
+    if ctx.nivel_delito is None:
+        return "Se comparan todos los delitos y, en el mapa de calor, cada uno de sus tipos."
+    return f"Se compara **{ctx.delito}** y, en el mapa de calor, cada uno de sus {NOMBRE_NIVEL[nivel]}."
+
+
+def _comparacion(d: dp.Datos, ctx, tabla: pd.DataFrame, columna: str, indicador: str, formato: str,
+                 opcion: str) -> None:
+    """El delito elegido en cada lugar, con la referencia como línea."""
+    referencia = ctx.referencia.nombre
+    st.subheader(f"{ctx.delito}: comparación entre lugares")
     st.caption(f"Periodo: {dp.texto_ventana(d, opcion)}.")
-    _barras(tabla.head(15))
-    ui.nota_lectura("Cada barra es un delito; la cifra a la derecha es el porcentaje del total. Se muestran los 15 "
-                    "más frecuentes; la tabla incluye todos.")
-    vista = tabla.reset_index()
-    ancho_delito = min(560, 30 + 7 * int(vista["delito"].str.len().max()))  # para que el nombre se lea completo
+    if tabla[columna].drop(referencia).isna().all():
+        st.info(f"No hay cifras de **{ctx.delito}** para este indicador en el periodo elegido.")
+        return
+    ui.barras_ranking(tabla.drop(referencia), columna, indicador, ctx.seleccion,
+                      (referencia, tabla.loc[referencia, columna]), formato, leyenda=False)
+    ui.nota_lectura(
+        f"Cada barra corresponde a {ctx.g('uno de los', 'una de las')} {ctx.plural} "
+        f"{ctx.g('elegidos', 'elegidas')}; la {ui.LINEA_REFERENCIA} es {referencia}. "
+        + ("En rojo, los lugares donde el delito aumentó; en verde, donde disminuyó." if columna == "cambio_pct"
+           else "Las barras que rebasan la línea están por encima de la referencia."))
+
+
+def _subcategorias(d: dp.Datos, ctx, unidades: list, nivel: str, columna: str, indicador: str, formato: str,
+                   opcion: str) -> pd.DataFrame:
+    """Mapa de calor: cada subcategoría del delito elegido (filas) en cada lugar (columnas)."""
+    en_mapa = unidades[:MAXIMO_LUGARES]
+    composicion = pd.concat([_composicion_lugar(d, u, nivel, ctx.ids, opcion) for u in unidades],
+                            ignore_index=True)
+    st.subheader(f"Subcategorías de {ctx.delito.lower() if ctx.nivel_delito is None else ctx.delito} por lugar")
+    if composicion.empty:
+        st.info("No hay delitos registrados en el periodo elegido.")
+        return composicion
+    # Las filas se ordenan por el total en los lugares elegidos (sin la referencia, que suele dominar).
+    elegidos = composicion[composicion["lugar"] != ctx.referencia.nombre]
+    totales = (elegidos if not elegidos.empty else composicion).groupby("delito")["delitos"].sum()
+    filas = totales.sort_values(ascending=False).index[:MAXIMO_FILAS].tolist()
+    ui.mapa_calor_categorias(composicion, columna, indicador, formato, filas, [u.nombre for u in en_mapa])
+    avisos = []
+    if len(totales) > MAXIMO_FILAS:
+        avisos.append(f"Se muestran las {MAXIMO_FILAS} subcategorías con más delitos en los lugares elegidos; "
+                      "la tabla de datos incluye todas.")
+    if len(unidades) > MAXIMO_LUGARES:
+        avisos.append(f"El mapa de calor incluye la referencia y {MAXIMO_LUGARES - 1} lugares; la tabla de datos "
+                      "incluye todos.")
+    ui.nota_lectura(
+        "Cada celda indica el valor de una subcategoría en un lugar. "
+        + ("Rojo indica aumento y azul, disminución; las celdas vacías no tienen cifras comparables. "
+           if columna == "cambio_pct" else "Los tonos más intensos corresponden a valores más altos. ")
+        + " ".join(avisos))
+    _nota_clasificacion_anterior(d, filas, nivel)
+    return composicion
+
+
+def _composicion_lugar(d: dp.Datos, unidad: dp.Unidad, nivel: str, ids, opcion: str) -> pd.DataFrame:
+    tabla = dp.tabla_composicion(d, unidad, nivel, ids, opcion)
+    # Como números: las cifras faltantes quedan vacías en la tabla y no como «None».
+    tabla = tabla.reindex(columns=["delitos", "porcentaje", "tasa", "delitos_anteriores", "cambio_pct"]).astype(float)
+    return tabla.reset_index().assign(lugar=unidad.nombre)
+
+
+def _datos(ctx, tabla: pd.DataFrame, composicion) -> None:
+    st.subheader("Datos")
+    if composicion is not None and not composicion.empty:
+        vista = composicion[["lugar", "delito", "delitos", "porcentaje", "tasa", "delitos_anteriores",
+                             "cambio_pct"]]
+        archivo = "tipos_de_delito_por_lugar"
+    else:
+        vista = tabla.reset_index().rename(columns={"nombre": "lugar"})[
+            ["lugar", "poblacion", "delitos", "tasa", "delitos_anteriores", "cambio_pct"]]
+        archivo = "delito_por_lugar"
     st.dataframe(vista, hide_index=True, column_config={
-        "delito": st.column_config.TextColumn("Delito", width=ancho_delito),
+        "lugar": st.column_config.TextColumn("Lugar", width="medium"),
+        "delito": st.column_config.TextColumn("Delito", width="large"),
+        "poblacion": ui.columna_entera("Población"),
         "delitos": ui.columna_entera("Delitos"),
-        "porcentaje": st.column_config.ProgressColumn("% del total", format="%.1f", min_value=0, max_value=100),
-        "tasa": st.column_config.NumberColumn("Tasa por 100 mil hab.", format="%.1f"),
+        "porcentaje": st.column_config.NumberColumn("% de los delitos del lugar", format="%.1f"),
+        "tasa": st.column_config.NumberColumn("Tasa por 100 mil hab.", format="%.2f"),
         "delitos_anteriores": ui.columna_entera("Año anterior"),
         "cambio_pct": st.column_config.NumberColumn("Cambio %", format="%+.1f"),
     })
-    ui.explicar("**Año anterior:** mismos meses del año previo · **Cambio %:** vacío si el delito no tuvo "
-                "registros el año anterior o si su categoría existe en una sola de las dos metodologías.")
-    _nota_clasificacion_anterior(d, tabla.index, nivel)
-    ui.boton_csv(vista, "tipos_de_delito", indice=False)
-
-    st.subheader(f"Evolución de los principales delitos: {nombre}")
-    categorias_todas = list(tabla.index)
-    clave_cat = f"p_del_cats_{ctx.clave}_{nombre}_{nivel}"
-    ui.inicial(clave_cat, categorias_todas[:5])
-    guardadas = st.session_state[clave_cat]
-    vigentes = [c for c in guardadas if c in categorias_todas]
-    if len(vigentes) != len(guardadas):  # cambió el delito o el periodo y ya no existen algunas categorías
-        st.session_state[clave_cat] = vigentes or categorias_todas[:5]
-    # A todo el ancho: dentro de columnas, la lista oculta los delitos que no caben.
-    with ui.panel_opciones("Ajustes de la gráfica"):
-        categorias = st.multiselect("Delitos a graficar", categorias_todas, key=clave_cat)
-        periodo = ui.selector_periodo("p_del_periodo")
-        ui.resumen_ajustes("Inicialmente, los cinco delitos más frecuentes; se pueden agregar o quitar de la "
-                           "lista.")
-    conteos = dp.conteos_por_categoria(d, unidad, nivel, ctx.ids)[categorias]
-    poblacion = dp.poblacion_unidad(d, unidad)
-    c, tasa = dp.por_periodo(conteos, poblacion, periodo)
-    if poblacion.notna().any():
-        datos, eje, formato, decimales = tasa, f"Por 100 mil hab. ({periodo.lower()})", ",.2f", 2
-    else:
-        st.caption(f"{nombre} no cuenta con población de CONAPO; se muestra el número de delitos.")
-        datos, eje, formato, decimales = c, f"Delitos ({periodo.lower()})", ",.0f", 0
-    ui.grafica_lineas(datos, eje, d.cambio_metodologia, formato)
-    ui.aviso_metodologia(d)
-    ui.nota_periodo(d, periodo)
-    ui.tabla_periodos(datos, periodo, "tipos_de_delito_en_el_tiempo", decimales=decimales)
+    ui.explicar("**Año anterior:** mismos meses del año previo. **Cambio %:** sin cifra (*None*) si no hubo "
+                "registros el año anterior o si la categoría existe en una sola de las dos metodologías del SESNSP.")
+    ui.boton_csv(vista, archivo, indice=False)
 
 
 def _nota_clasificacion_anterior(d: dp.Datos, categorias, nivel: str) -> None:
@@ -90,7 +148,7 @@ def _nota_clasificacion_anterior(d: dp.Datos, categorias, nivel: str) -> None:
     if d.cambio_metodologia is None:
         return
     existe = dp.vigencia(d, nivel)
-    anteriores = [f"«{c}»" for c in categorias if not existe.loc[c, "en_rnid"]]
+    anteriores = [f"«{c}»" for c in categorias if c in existe.index and not existe.loc[c, "en_rnid"]]
     if not anteriores:
         return
     lista = anteriores[0] if len(anteriores) == 1 else f"{', '.join(anteriores[:-1])} y {anteriores[-1]}"
@@ -98,18 +156,3 @@ def _nota_clasificacion_anterior(d: dp.Datos, categorias, nivel: str) -> None:
     ui.explicar(f"**Clasificación anterior:** {lista} {'reúne' if len(anteriores) == 1 else 'reúnen'} registros "
                 f"hasta {ultimo}. A partir de {dp.mes_texto(d.cambio_metodologia)}, esos delitos se registran en "
                 "las categorías desagregadas de la metodología RNID.")
-
-
-def _barras(tabla) -> None:
-    datos = tabla.reset_index()
-    datos["etiqueta"] = datos["porcentaje"].map(lambda v: f"{v:.1f} %")
-    base = alt.Chart(datos).encode(
-        y=alt.Y("delito:N", sort="-x", title=None, axis=alt.Axis(labelLimit=420, labelOverlap=False)),
-        x=alt.X("delitos:Q", title="Delitos en el periodo"),
-    )
-    barras = base.mark_bar(color=ui.COLOR_SELECCION).encode(tooltip=[
-        alt.Tooltip("delito:N", title="Delito"), alt.Tooltip("delitos:Q", title="Delitos", format=",.0f"),
-        alt.Tooltip("porcentaje:Q", title="% del total", format=".1f"),
-        alt.Tooltip("tasa:Q", title="Tasa por 100 mil hab.", format=",.1f")])
-    textos = base.mark_text(align="left", dx=3, color=ui.COLOR_ETIQUETAS, fontSize=11).encode(text="etiqueta:N")
-    st.altair_chart(alt.layer(barras, textos).properties(height=28 * len(datos) + 60))  # + eje y su título

@@ -7,7 +7,7 @@ import streamlit as st
 from incidencia import descarga as dx
 from incidencia import procesamiento as dp
 from incidencia.lugares import conservar_widgets
-from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio
+from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio, mapa
 
 
 def main() -> None:
@@ -31,6 +31,7 @@ def main() -> None:
     paginas = {
         "inicio": st.Page(lambda: inicio.pagina(d, paginas), title="Inicio", icon=":material/home:",
                           url_path="inicio", default=True),
+        "mapa": st.Page(lambda: mapa.pagina(d), title="Mapa", icon=":material/map:", url_path="mapa"),
         "comparar": st.Page(lambda: comparar.pagina(d), title="Comparar lugares",
                             icon=":material/leaderboard:", url_path="comparar"),
         "evolucion": st.Page(lambda: evolucion.pagina(d), title="Evolución en el tiempo",
