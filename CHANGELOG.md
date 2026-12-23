@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Registro de actualizaciones de los datos ([docs/actualizaciones.md](docs/actualizaciones.md)): fecha de procesamiento, periodo con datos y archivos del SESNSP de cada publicación incorporada, de la más reciente a la más antigua.
 - Opción `python -m incidencia --registrar ARCHIVO`, que agrega al registro la publicación de los datos actuales si aún no aparece.
+- Enlace a la aplicación pública ([crime-rate-mexico.streamlit.app](https://crime-rate-mexico.streamlit.app/)) en el README y en los metadatos del paquete.
 
 ### Cambiado
 

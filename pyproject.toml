@@ -27,6 +27,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 incidencia-datos = "incidencia.descarga:main"
 
 [project.urls]
+"Aplicación" = "https://crime-rate-mexico.streamlit.app/"
 Repositorio = "https://github.com/nachovazquez98/crime_rate_zmg"
 Problemas = "https://github.com/nachovazquez98/crime_rate_zmg/issues"
 

@@ -1,5 +1,6 @@
 # Incidencia delictiva en México
 
+[![Aplicación](https://img.shields.io/badge/aplicaci%C3%B3n-abrir-FF4B4B?logo=streamlit&logoColor=white)](https://crime-rate-mexico.streamlit.app/)
 [![Pruebas](https://github.com/nachovazquez98/crime_rate_zmg/actions/workflows/ci.yml/badge.svg)](https://github.com/nachovazquez98/crime_rate_zmg/actions/workflows/ci.yml)
 [![Licencia: GPL v3](https://img.shields.io/badge/licencia-GPLv3-blue.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
@@ -7,6 +8,8 @@
 Aplicación web para consultar y comparar la **incidencia delictiva del fuero común** de las 32 entidades federativas, las 92 metrópolis oficiales (zonas metropolitanas, metrópolis municipales y zonas conurbadas) y los más de 2,400 municipios de México, desde enero de 2015.
 
 Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Seguridad Pública (SESNSP) y la población municipal del Consejo Nacional de Población (CONAPO). La aplicación descarga, procesa y actualiza los datos de forma automática; no es necesario descargar archivos manualmente.
+
+**Aplicación pública:** [crime-rate-mexico.streamlit.app](https://crime-rate-mexico.streamlit.app/)
 
 ## Características
 
@@ -56,6 +59,8 @@ En la primera ejecución, la aplicación obtiene la copia de los datos ya proces
 2. Entrar a [share.streamlit.io](https://share.streamlit.io) con la cuenta de GitHub y elegir **Create app** › **Deploy a public app from GitHub**.
 3. Indicar el repositorio, la rama y el archivo principal **`app.py`**. En *Advanced settings* se recomienda Python 3.12.
 4. Elegir **Deploy**. La primera visita prepara los datos (unos segundos a partir de la copia de respaldo); después, la aplicación responde de inmediato.
+
+La aplicación pública de este repositorio está en [crime-rate-mexico.streamlit.app](https://crime-rate-mexico.streamlit.app/).
 
 Streamlit Community Cloud no conserva archivos al reiniciarse la aplicación o al entrar en reposo; en ese caso, los datos se obtienen de nuevo de la copia de respaldo en la siguiente visita.
 
