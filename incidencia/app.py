@@ -5,9 +5,10 @@ Se ejecuta desde ``app.py`` en la raíz del proyecto (``streamlit run app.py``).
 import streamlit as st
 
 from incidencia import descarga as dx
+from incidencia import enlace
 from incidencia import procesamiento as dp
 from incidencia.lugares import conservar_widgets
-from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio, mapa
+from incidencia.paginas import alza, comparar, delitos, evolucion, guia, inicio, mapa, perfil
 
 
 def main() -> None:
@@ -25,12 +26,15 @@ def main() -> None:
 
     dp.revisar_actualizacion_automatica()
     d = dp.cargar_datos(dx.marca_datos())
+    enlace.restaurar(d)  # una dirección guardada vuelve a abrir la misma consulta
     conservar_widgets()
 
     # Sin barra lateral: cada sección de análisis elige sus lugares en su propio recuadro «1. Lugares».
     paginas = {
         "inicio": st.Page(lambda: inicio.pagina(d, paginas), title="Inicio", icon=":material/home:",
                           url_path="inicio", default=True),
+        "perfil": st.Page(lambda: perfil.pagina(d), title="Perfil de un lugar", icon=":material/location_on:",
+                          url_path="perfil"),
         "mapa": st.Page(lambda: mapa.pagina(d), title="Mapa", icon=":material/map:", url_path="mapa"),
         "comparar": st.Page(lambda: comparar.pagina(d), title="Comparar lugares",
                             icon=":material/leaderboard:", url_path="comparar"),
@@ -43,4 +47,7 @@ def main() -> None:
         "guia": st.Page(lambda: guia.pagina(d), title="Guía y metodología", icon=":material/menu_book:",
                         url_path="guia"),
     }
-    st.navigation(list(paginas.values()), position="top").run()
+    pagina = st.navigation(list(paginas.values()), position="top")
+    enlace.elegir_seccion(pagina.url_path)  # la dirección de la página lleva solo lo que usa la sección
+    pagina.run()
+    enlace.guardar()

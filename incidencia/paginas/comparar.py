@@ -1,8 +1,10 @@
 """Página Comparar lugares: ranking de todos los lugares del nivel elegido."""
+import altair as alt
 import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import enlace
 from incidencia import lugares
 from incidencia import procesamiento as dp
 
@@ -29,7 +31,7 @@ def pagina(d: dp.Datos) -> None:
 
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        municipal = ctx.nivel != "Estados"
+        municipal = ctx.nivel in ("Zonas metropolitanas", "Municipios")
         columnas = st.columns([1, 2.4, 1.2] if municipal else [1, 3.6])
         c1, c2 = columnas[:2]
         opciones = dp.opciones_ventana(d)
@@ -51,6 +53,9 @@ def pagina(d: dp.Datos) -> None:
              "altas.") if municipal else "")
 
     columna = ORDEN[orden]
+    if not ctx.unidades:  # lista de lugares vacía
+        ui.pedir_seleccion(ctx)
+        return
     tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
     if tabla["delitos"].isna().all():
         st.info(f"No hay cifras de **{ctx.delito}** en el periodo elegido, porque se registra a partir de "
@@ -58,6 +63,7 @@ def pagina(d: dp.Datos) -> None:
         return
     referencia = tabla.loc[ctx.referencia.nombre]
     tabla = tabla.drop(ctx.referencia.nombre)
+    completa = tabla  # sin el filtro de población, para la concentración
     tabla = tabla[tabla["poblacion"].fillna(0) >= minimo] if minimo else tabla
     tabla = tabla.sort_values(columna, ascending=False, na_position="last")
     tabla.insert(0, "posicion", range(1, len(tabla) + 1))
@@ -77,15 +83,52 @@ def pagina(d: dp.Datos) -> None:
     ui.barras_ranking(mostrar, columna, orden, ctx.seleccion, (ctx.referencia.nombre, referencia[columna]),
                       FORMATOS[columna])
     ui.nota_lectura(
-        f"Cada barra es {ctx.g('un', 'una')} {ctx.singular}; la {ui.LINEA_REFERENCIA} es "
-        f"{ctx.referencia.nombre}, y las barras que la rebasan están por encima de la referencia. "
+        f"Cada barra es {ctx.g('un', 'una')} {ctx.singular}; la {ui.BARRA_REFERENCIA} es {ctx.referencia.nombre}. "
         + ("Rojo indica que los delitos aumentaron; verde, que disminuyeron." if columna == "cambio_pct" else
+           f"{ctx.g('Los', 'Las')} {ctx.plural} que aparecen arriba de ella están por encima de la referencia. "
            f"En azul intenso, {ctx.g('los', 'las')} {ctx.plural} {ctx.g('resaltados', 'resaltadas')}."))
     if columna == "cambio_pct" and d.cambio_metodologia is not None and ctx.ids is not None:
         st.caption("Si el periodo incluye enero de 2026, algunas variaciones pueden deberse a la nueva "
                    "metodología del SESNSP y no a un cambio real.")
 
+    if ctx.nivel != dp.LISTA:
+        _concentracion(completa, ctx)
     _tabla(tabla, referencia, ctx, d)
+    enlace.mostrar_enlace()
+
+
+def _concentracion(tabla: pd.DataFrame, ctx) -> None:
+    """Cuántos lugares reúnen la mitad de los delitos de todos los del nivel, y qué parte de la población tienen."""
+    datos = tabla[["delitos", "poblacion"]].dropna(subset=["delitos"]).sort_values("delitos", ascending=False)
+    total = float(datos["delitos"].sum())
+    if len(datos) < 5 or total <= 0:
+        return
+    acumulado = datos["delitos"].cumsum() / total * 100
+    mitad = int((acumulado < 50).sum()) + 1
+    poblacion = datos["poblacion"].fillna(0)
+    parte_poblacion = poblacion.iloc[:mitad].sum() / poblacion.sum() * 100 if poblacion.sum() else float("nan")
+    n = len(datos)
+    st.subheader("Concentración de los delitos")
+    texto = (f"La mitad de los delitos registrados en {ctx.g('los', 'las')} {n:,} {ctx.plural} se concentra en "
+             f"**{mitad:,}** {ctx.g('de ellos', 'de ellas')} ({mitad / n * 100:.0f} %)")
+    if pd.notna(parte_poblacion):
+        texto += f", donde vive el {parte_poblacion:.0f} % de su población"
+    st.markdown(texto + ".")
+    curva = pd.DataFrame({"lugares": range(1, n + 1), "porcentaje": acumulado.to_numpy(),
+                          "nombre": datos.index})
+    linea = alt.Chart(curva).mark_area(line={"color": ui.COLOR_SELECCION}, color=ui.COLOR_RESTO, opacity=0.5).encode(
+        x=alt.X("lugares:Q", title=f"Número de {ctx.plural}, de más a menos delitos", scale=alt.Scale(domain=[1, n])),
+        y=alt.Y("porcentaje:Q", title="% acumulado de los delitos", scale=alt.Scale(domain=[0, 100])),
+        tooltip=[alt.Tooltip("lugares:Q", title="Lugares"), alt.Tooltip("nombre:N", title="Hasta"),
+                 alt.Tooltip("porcentaje:Q", title="% acumulado", format=".1f")])
+    marca = pd.DataFrame({"lugares": [mitad], "porcentaje": [50.0]})
+    regla = alt.Chart(marca).mark_rule(color=ui.COLOR_REFERENCIA, strokeDash=[4, 3]).encode(y="porcentaje:Q")
+    punto = alt.Chart(marca).mark_point(color=ui.COLOR_REFERENCIA, filled=True, size=90).encode(
+        x="lugares:Q", y="porcentaje:Q")
+    st.altair_chart(alt.layer(linea, regla, punto).properties(height=260))
+    ui.nota_lectura(f"La curva suma los delitos de {ctx.g('los', 'las')} {ctx.plural}, de más a menos delitos; el "
+                    "punto rosa marca la mitad del total. Una curva que sube rápido indica que pocos lugares "
+                    "reúnen la mayoría de los delitos.")
 
 
 def _resumen_extremos(tabla: pd.DataFrame, referencia: pd.Series, columna: str, ctx) -> None:
@@ -107,7 +150,7 @@ def _resumen_extremos(tabla: pd.DataFrame, referencia: pd.Series, columna: str, 
 def _tabla(tabla: pd.DataFrame, referencia: pd.Series, ctx, d: dp.Datos) -> None:
     vista = tabla.reset_index()
     columnas = ["posicion", "nombre"]
-    if ctx.nivel == "Zonas metropolitanas":
+    if ctx.nivel in ("Zonas metropolitanas", dp.LISTA):
         columnas += ["tipo", "entidad"]
     elif ctx.nivel == "Municipios":
         metro = dp.metropoli_de(d)

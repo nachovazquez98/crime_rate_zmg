@@ -107,10 +107,12 @@ def mostrar(mapa: alt.LayerChart) -> None:
     st.vega_lite_chart(spec=spec)
 
 
-def circulos(fondo, puntos: pd.DataFrame, columna: str, titulo: str, formato: str,
-             divergente: bool = False) -> alt.LayerChart:
-    """Círculos sobre los estados: el color indica el valor y el tamaño, la población."""
-    base = (alt.Chart(alt.Data(values=list(fondo))).mark_geoshape(fill="#f0f0f0", stroke="#b5b5b5", strokeWidth=0.6))
+def _fondo(entidades) -> alt.Chart:
+    return alt.Chart(alt.Data(values=list(entidades))).mark_geoshape(fill="#f0f0f0", stroke="#b5b5b5",
+                                                                     strokeWidth=0.6)
+
+
+def _marcas_circulos(puntos: pd.DataFrame, columna: str, titulo: str, formato: str, divergente: bool) -> alt.Chart:
     datos = (puntos.assign(valor=puntos[columna], millones=puntos["poblacion"] / 1e6).reset_index()
              [["nombre", "x", "y", "valor", "delitos", "poblacion", "millones"]])
     color = alt.Color("valor:Q", scale=_escala(divergente), legend=_leyenda(titulo))
@@ -118,8 +120,38 @@ def circulos(fondo, puntos: pd.DataFrame, columna: str, titulo: str, formato: st
     # moderados y más separación entre columnas, las etiquetas no se enciman.
     tamano = alt.Size("millones:Q", title="Población (millones)", scale=alt.Scale(range=[30, 1000]),
                       legend=alt.Legend(orient="bottom", values=[0.5, 2, 5, 10, 20], format="~g", columnPadding=36))
-    marcas = (alt.Chart(datos).mark_circle(opacity=0.85, stroke="white", strokeWidth=0.8)
-              .encode(longitude="x:Q", latitude="y:Q", size=tamano,
-                      color=alt.condition("isValid(datum.valor)", color, alt.value(GRIS_SIN_DATO)),
-                      tooltip=_tooltip("", titulo, formato)))
-    return alt.layer(base, marcas).project("mercator").properties(height=_altura())
+    # Como tabla de pandas: Altair convierte las cifras faltantes en nulos válidos.
+    return (alt.Chart(datos).mark_circle(opacity=0.85, stroke="white", strokeWidth=0.8)
+            .encode(longitude="x:Q", latitude="y:Q", size=tamano,
+                    color=alt.condition("isValid(datum.valor)", color, alt.value(GRIS_SIN_DATO)),
+                    tooltip=_tooltip("", titulo, formato)))
+
+
+def circulos(fondo, puntos: pd.DataFrame, columna: str, titulo: str, formato: str,
+             divergente: bool = False) -> alt.LayerChart:
+    """Círculos sobre los estados: el color indica el valor y el tamaño, la población."""
+    marcas = _marcas_circulos(puntos, columna, titulo, formato, divergente)
+    return alt.layer(_fondo(fondo), marcas).project("mercator").properties(height=_altura())
+
+
+def lugares_mixtos(fondo, areas: list, puntos: Optional[pd.DataFrame], columna: str, titulo: str, formato: str,
+                   divergente: bool = False) -> alt.LayerChart:
+    """Lista de lugares: estados y municipios como áreas coloreadas y metrópolis como círculos, sobre ``fondo``.
+
+    ``areas`` son entidades GeoJSON con las cifras en sus propiedades (``nombre``, ``valor``, ``delitos``,
+    ``poblacion``); los estados van antes que los municipios para que estos queden encima.
+    """
+    capas = [_fondo(fondo)]
+    if areas:
+        color = alt.Color("properties.valor:Q", scale=_escala(divergente), legend=_leyenda(titulo))
+        capas.append(alt.Chart(alt.Data(values=areas)).mark_geoshape(stroke="white", strokeWidth=0.6)
+                     .encode(color=alt.condition("isValid(datum.properties.valor)", color, alt.value(GRIS_SIN_DATO)),
+                             tooltip=_tooltip("properties.", titulo, formato)))
+    if puntos is not None and not puntos.empty:
+        capas.append(_marcas_circulos(puntos, columna, titulo, formato, divergente))
+    return alt.layer(*capas).project("mercator").properties(height=_altura())
+
+
+def con_cifras(entidad: dict, fila: pd.Series, columna: str) -> dict:
+    """La entidad GeoJSON con las cifras de ``fila`` en sus propiedades."""
+    return {**entidad, "properties": {**entidad["properties"], **_propiedades(fila, columna)}}

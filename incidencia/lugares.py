@@ -8,6 +8,10 @@ solo con los controles que utiliza (``uso``):
 * ``REVISAR``: todos los lugares o una lista (*Delitos al alza*).
 * ``MAPA``: sin lista; el mapa muestra todos los lugares del nivel (en Municipios, los del estado elegido).
 
+El nivel «Lista de lugares» reúne lugares de cualquier estado y nivel (estados, metrópolis y municipios): se
+elige el estado, después el lugar, y se pulsa **Agregar**. En todas las secciones, la lista son los lugares que
+se comparan.
+
 Lo elegido se conserva al cambiar de sección (``conservar_widgets``).
 """
 from typing import Optional
@@ -15,11 +19,13 @@ from typing import Optional
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import enlace
 from incidencia import procesamiento as dp
 
 GRAFICAR, RESALTAR, REVISAR, MAPA = "graficar", "resaltar", "revisar", "mapa"
 
-NIVELES = ["Estados", "Zonas metropolitanas", "Municipios"]
+NIVELES = ["Estados", "Zonas metropolitanas", "Municipios", dp.LISTA]
+CLAVE_LISTA = "sel_lista"  # claves («e:14», «m:14120», «z:Guadalajara») de los lugares de la lista
 SIN_METROPOLI = "Ninguna (todo el estado)"
 TIPOS_METROPOLI = ["Todas", "Zona metropolitana", "Metrópoli municipal", "Zona conurbada"]
 # Solo se muestra la descripción del tipo elegido.
@@ -34,7 +40,7 @@ ALCANCES = ("seleccion", "todos")
 
 # Controles con valor (no botones) del recuadro; se conservan aunque se visite una sección sin él (Inicio,
 # Guía) o una que no los muestra todos (el Mapa no muestra la lista de lugares).
-_CLAVES_LUGARES = ("nivel", "metro_tipo", "metro_estado", "mun_estado")
+_CLAVES_LUGARES = ("nivel", "metro_tipo", "metro_estado", "mun_estado", "lista_estado", "lista_lugar")
 _PREFIJOS_CONSERVADOS = ("p_", "sel_", "mun_metro_")
 
 
@@ -52,13 +58,18 @@ def recuadro_lugares(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
     """
     with st.container(border=True):
         st.markdown("**1. Lugares**")
-        return _controles(d, uso)
+        ctx = _controles(d, uso)
+    if ctx is not None and (uso != MAPA or ctx.nivel == dp.LISTA):  # el mapa no usa la selección
+        st.session_state[enlace.CLAVE_CONTEXTO] = ctx.clave
+    return ctx
 
 
 def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
     ui.inicial("nivel", "Estados")
+    if st.session_state["nivel"] not in NIVELES:
+        st.session_state["nivel"] = "Estados"
     # Solo las columnas necesarias: en celular, una columna vacía deja un hueco.
-    if st.session_state["nivel"] == "Estados":
+    if st.session_state["nivel"] in ("Estados", dp.LISTA):
         c1 = c2 = c3 = st.container()
     elif st.session_state["nivel"] == "Municipios" and uso == MAPA:
         c1, c2 = st.columns([2.6, 3.4])
@@ -70,6 +81,8 @@ def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
     nacional = dp.unidad_nacional(d)
     notas = []
 
+    if nivel == dp.LISTA:
+        return _lista(d, nacional)
     if nivel == "Estados":
         unidades, referencia = dp.unidades_estados(d), nacional
         plural, singular, clave = "estados", "estado", "estados"
@@ -112,7 +125,7 @@ def _controles(d: dp.Datos, uso: str) -> Optional[dp.Contexto]:
         seleccion = ()
     else:
         seleccion = _varios_lugares(nivel, plural, unidades, por_poblacion, clave, uso)
-        notas.append(f"**Referencia:** {referencia.nombre} ({ui.LINEA_REFERENCIA} en las gráficas).")
+        notas.append(f"**Referencia:** {referencia.nombre} (en rosa en las gráficas).")
     if notas:
         st.caption(" ".join(notas))
     return dp.Contexto(nivel, plural, singular, referencia, unidades, seleccion, clave=clave)
@@ -122,7 +135,7 @@ def _varios_lugares(nivel: str, plural: str, unidades: tuple, por_poblacion: lis
                     uso: str) -> tuple:
     nombres = [u.nombre for u in unidades]
     todos, elegidos = dp.genero(nivel, "todos los", "todas las"), dp.genero(nivel, "elegidos", "elegidas")
-    if uso == REVISAR:
+    if uso == REVISAR:  # (la lista de lugares no llega aquí: siempre se revisa completa)
         ui.inicial("p_alza_alcance", ALCANCES[0])
         etiquetas = {"seleccion": "Selección", "todos": f"{todos.capitalize()} {plural}"}
         alcance = st.radio("Lugares que se revisan", ALCANCES, key="p_alza_alcance", horizontal=True,
@@ -144,6 +157,47 @@ def _varios_lugares(nivel: str, plural: str, unidades: tuple, por_poblacion: lis
     botones.button("Ninguno", on_click=ui.poner, args=(clave_sel, []), key=f"ninguno_{clave}",
                    help="Quitar la selección")
     return tuple(st.session_state[clave_sel])
+
+
+def _lista(d: dp.Datos, nacional: dp.Unidad) -> dp.Contexto:
+    """Lista de lugares de cualquier estado y nivel, con la referencia nacional."""
+    estados = dp.estados(d)
+    c1, c2, c3 = st.columns([1.5, 2.7, 0.8], vertical_alignment="bottom")
+    cve = c1.selectbox("Estado", list(estados.index), index=None, placeholder="Seleccione un estado",
+                       format_func=lambda c: estados[c], key="lista_estado")
+    if cve is None:
+        c2.selectbox("Lugar", [], placeholder="Primero elija el estado", disabled=True, key="lista_lugar_inactivo")
+        c3.button("Agregar", key="lista_agregar_inactivo", disabled=True, icon=":material/add:", width="stretch")
+    else:
+        lugares = dp.lugares_del_estado(d, cve)
+        if st.session_state.get("lista_lugar") not in lugares:
+            st.session_state["lista_lugar"] = next(iter(lugares))  # el estado completo
+        c2.selectbox("Lugar", list(lugares), key="lista_lugar", format_func=lugares.get,
+                     help="El estado completo, sus zonas metropolitanas y sus municipios. Puede escribir parte "
+                          "del nombre para buscarlo.")
+        c3.button("Agregar", key="lista_agregar", type="primary", icon=":material/add:", width="stretch",
+                  on_click=_agregar_a_la_lista)
+
+    # Se descartan las claves que ya no existen en los datos (p. ej. de un enlace antiguo).
+    unidades = {c: u for c in st.session_state.get(CLAVE_LISTA, []) if (u := dp.unidad_por_clave(d, c))}
+    st.session_state[CLAVE_LISTA] = list(unidades)
+    st.multiselect("Lugares de la lista", list(unidades), key=CLAVE_LISTA,
+                   format_func=lambda c: unidades[c].nombre if c in unidades else c,
+                   placeholder="Elija el estado y el lugar, y pulse Agregar")
+    if unidades:
+        st.button("Quitar todos", key="lista_ninguno", on_click=ui.poner, args=(CLAVE_LISTA, []))
+    vigentes = [unidades[c] for c in st.session_state[CLAVE_LISTA] if c in unidades]
+    st.caption("Se pueden combinar estados, zonas metropolitanas y municipios de cualquier estado. "
+               f"**Referencia:** {nacional.nombre} (en rosa en las gráficas).")
+    return dp.Contexto(dp.LISTA, "lugares", "lugar", nacional, tuple(vigentes), tuple(u.nombre for u in vigentes),
+                       clave="lista")
+
+
+def _agregar_a_la_lista() -> None:
+    clave = st.session_state.get("lista_lugar")
+    lista = list(st.session_state.get(CLAVE_LISTA, []))
+    if clave and clave not in lista:
+        st.session_state[CLAVE_LISTA] = [*lista, clave]
 
 
 def _enumerar(nombres: list) -> str:

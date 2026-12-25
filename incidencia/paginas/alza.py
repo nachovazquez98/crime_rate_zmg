@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import enlace
 from incidencia import lugares
 from incidencia import procesamiento as dp
 
@@ -121,3 +122,4 @@ def pagina(d: dp.Datos) -> None:
                 serie, eje, formato = conteos[fila.zona], "Delitos (mensual, últimos 3 años)", ",.0f"
             st.markdown(f"**{fila.delito} · {fila.zona} ({fila.cambio_pct:+.0f} %)**")
             ui.grafica_lineas(serie.iloc[-36:].to_frame(fila.zona), eje, d.cambio_metodologia, formato, altura=240)
+    enlace.mostrar_enlace()

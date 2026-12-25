@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import enlace
 from incidencia import lugares
 from incidencia import procesamiento as dp
 
@@ -15,7 +16,10 @@ DESCRIPCION_INDICADORES = {
     "Número de delitos": "**Número de delitos:** total registrado en el periodo.",
     "Cambio % anual": "**Cambio % anual:** variación frente a los mismos meses del año anterior.",
 }
-NOMBRE_NIVEL = {"tipo": "tipos", "subtipo": "subtipos", "modalidad": "modalidades"}
+NOMBRE_NIVEL = {"tipo": "tipos", "subtipo": "subtipos", "modalidad": "modalidades",
+                dp.BIEN_JURIDICO: "bienes jurídicos afectados"}
+# Con «Todos los delitos», el mapa de calor puede agrupar por tipo de delito o por bien jurídico afectado.
+AGRUPACIONES = {"Tipo de delito": "tipo", "Bien jurídico afectado": dp.BIEN_JURIDICO}
 MAXIMO_FILAS = 15     # subcategorías en el mapa de calor
 MAXIMO_LUGARES = 20   # columnas del mapa de calor (la referencia y los primeros 19 lugares elegidos)
 
@@ -35,10 +39,16 @@ def pagina(d: dp.Datos) -> None:
     ui.inicial("p_del_indicador", "Tasa por 100 mil hab.")
     with ui.panel_opciones():
         ctx = ui.filtro_delito(d, ctx)
-        c1, c2 = st.columns([2.6, 1.2])
-        indicador = c1.radio("Indicador", list(INDICADORES), key="p_del_indicador", horizontal=True)
-        opcion = c2.selectbox("Periodo", ventanas, key="p_del_ventana")
-        nivel = dp.nivel_desglose(d, ctx.ids, ctx.nivel_delito)
+        todos = ctx.nivel_delito is None
+        columnas = st.columns([2.6, 1.9, 1.2] if todos else [2.6, 1.2])
+        indicador = columnas[0].radio("Indicador", list(INDICADORES), key="p_del_indicador", horizontal=True)
+        if todos:
+            ui.inicial("p_del_agrupar", "Tipo de delito")
+            agrupar = columnas[1].radio("Agrupar por", list(AGRUPACIONES), key="p_del_agrupar", horizontal=True)
+            nivel = AGRUPACIONES[agrupar]
+        else:
+            nivel = dp.nivel_desglose(d, ctx.ids, ctx.nivel_delito)
+        opcion = columnas[-1].selectbox("Periodo", ventanas, key="p_del_ventana")
         ui.resumen_ajustes(DESCRIPCION_INDICADORES[indicador], _texto_desglose(ctx, nivel))
     if not ctx.seleccion:
         ui.pedir_seleccion(ctx)
@@ -52,11 +62,15 @@ def pagina(d: dp.Datos) -> None:
     if nivel is not None:
         composicion = _subcategorias(d, ctx, unidades, nivel, columna, indicador, formato, opcion)
     _datos(ctx, tabla, composicion)
+    enlace.mostrar_enlace()
 
 
 def _texto_desglose(ctx, nivel) -> str:
     if nivel is None:
         return f"**{ctx.delito}** no tiene subcategorías; se compara entre los lugares elegidos."
+    if nivel == dp.BIEN_JURIDICO:
+        return ("Se comparan todos los delitos y, en el mapa de calor, se agrupan según el bien jurídico afectado "
+                "(por ejemplo, el patrimonio, la familia o la vida y la integridad corporal).")
     if ctx.nivel_delito is None:
         return "Se comparan todos los delitos y, en el mapa de calor, cada uno de sus tipos."
     return f"Se compara **{ctx.delito}** y, en el mapa de calor, cada uno de sus {NOMBRE_NIVEL[nivel]}."
@@ -64,7 +78,7 @@ def _texto_desglose(ctx, nivel) -> str:
 
 def _comparacion(d: dp.Datos, ctx, tabla: pd.DataFrame, columna: str, indicador: str, formato: str,
                  opcion: str) -> None:
-    """El delito elegido en cada lugar, con la referencia como línea."""
+    """El delito elegido en cada lugar, con la referencia como una barra más."""
     referencia = ctx.referencia.nombre
     st.subheader(f"{ctx.delito}: comparación entre lugares")
     st.caption(f"Periodo: {dp.texto_ventana(d, opcion)}.")
@@ -75,9 +89,9 @@ def _comparacion(d: dp.Datos, ctx, tabla: pd.DataFrame, columna: str, indicador:
                       (referencia, tabla.loc[referencia, columna]), formato, leyenda=False)
     ui.nota_lectura(
         f"Cada barra corresponde a {ctx.g('uno de los', 'una de las')} {ctx.plural} "
-        f"{ctx.g('elegidos', 'elegidas')}; la {ui.LINEA_REFERENCIA} es {referencia}. "
+        f"{ctx.g('elegidos', 'elegidas')}; la {ui.BARRA_REFERENCIA} es {referencia}. "
         + ("En rojo, los lugares donde el delito aumentó; en verde, donde disminuyó." if columna == "cambio_pct"
-           else "Las barras que rebasan la línea están por encima de la referencia."))
+           else "Los lugares que aparecen arriba de ella están por encima de la referencia."))
 
 
 def _subcategorias(d: dp.Datos, ctx, unidades: list, nivel: str, columna: str, indicador: str, formato: str,
@@ -86,7 +100,8 @@ def _subcategorias(d: dp.Datos, ctx, unidades: list, nivel: str, columna: str, i
     en_mapa = unidades[:MAXIMO_LUGARES]
     composicion = pd.concat([_composicion_lugar(d, u, nivel, ctx.ids, opcion) for u in unidades],
                             ignore_index=True)
-    st.subheader(f"Subcategorías de {ctx.delito.lower() if ctx.nivel_delito is None else ctx.delito} por lugar")
+    st.subheader("Todos los delitos por bien jurídico afectado y lugar" if nivel == dp.BIEN_JURIDICO else
+                 f"Subcategorías de {ctx.delito.lower() if ctx.nivel_delito is None else ctx.delito} por lugar")
     if composicion.empty:
         st.info("No hay delitos registrados en el periodo elegido.")
         return composicion

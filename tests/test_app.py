@@ -8,8 +8,8 @@ from streamlit.testing.v1 import AppTest
 from conftest import RAIZ
 from incidencia.lugares import SIN_METROPOLI
 
-# Inicio y la Guía van primero para que cada recorrido termine en una sección con el recuadro de lugares.
-PAGINAS = ["inicio", "guia", "mapa", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
+# Inicio, la Guía y el Perfil van primero para que cada recorrido termine en una sección con el recuadro de lugares.
+PAGINAS = ["inicio", "guia", "perfil", "mapa", "comparar", "evolucion", "tipos-de-delito", "delitos-al-alza"]
 _hash = getattr(modulo_pagina, "calc_hash", None) or modulo_pagina.calc_md5
 
 
@@ -56,7 +56,8 @@ def test_botones_de_seleccion(app):
 
 def test_vistas_de_evolucion(app):
     ir(app, "evolucion")
-    for vista in ["Comparar en el tiempo", "Tendencia y estacionalidad", "Aporte al total"]:
+    for vista in ["Comparar en el tiempo", "Comparar delitos", "Posición en la clasificación",
+                  "Tendencia y estacionalidad", "Aporte al total"]:
         app.radio(key="p_evo_vista").set_value(vista).run()
         sin_errores(app, vista)
     app.radio(key="p_evo_vista").set_value("Comparar en el tiempo").run()
@@ -201,7 +202,8 @@ def test_filtro_de_delito(app, tipo):
 def test_categoria_nueva_en_todas_las_vistas(app):
     ir(app, "evolucion")
     app.selectbox(key="p_delito_tipo").set_value("Tortura").run()
-    for vista in ["Comparar en el tiempo", "Tendencia y estacionalidad", "Aporte al total"]:
+    for vista in ["Comparar en el tiempo", "Comparar delitos", "Posición en la clasificación",
+                  "Tendencia y estacionalidad", "Aporte al total"]:
         app.radio(key="p_evo_vista").set_value(vista).run()
         sin_errores(app, f"Tortura › {vista}")
     ir(app, "comparar")
@@ -258,7 +260,7 @@ def test_sin_barra_lateral_y_lugares_dentro_de_cada_seccion(app):
         ir(app, url)
         sin_errores(app, url)
         assert not app.sidebar.children, f"{url} no debe tener barra lateral"
-    for url in ["inicio", "guia"]:
+    for url in ["inicio", "guia", "perfil"]:
         assert not [r for r in ir(app, url).radio if r.key == "nivel"], f"{url} no usa los filtros de lugares"
     for url in ANALISIS:
         assert ir(app, url).radio(key="nivel").value == "Estados", url
@@ -325,10 +327,14 @@ def test_estado_sin_elegir_se_conserva_al_pasar_por_inicio(app):
 def test_inicio_tarjetas_con_dato_actual_y_boton(app):
     ir(app, "inicio")
     assert [b.key for b in app.button if (b.key or "").startswith("ir_")] == [
-        "ir_mapa", "ir_comparar", "ir_evolucion", "ir_delitos", "ir_alza"]
+        "ir_perfil", "ir_mapa", "ir_comparar", "ir_evolucion", "ir_delitos", "ir_alza"]
     datos = [c.value for c in app.caption if c.value.startswith("**Dato actual.**")]
-    assert len(datos) == 5, datos
-    assert [b.label for b in app.button if (b.key or "").startswith("ir_")][1] == "Consultar la clasificación"
+    assert len(datos) == 6, datos
+    assert "Zapopan (Jalisco)" in datos[0], "el municipio más poblado de los datos sintéticos"
+    assert [b.label for b in app.button if (b.key or "").startswith("ir_")][2] == "Consultar la clasificación"
+    app.button(key="ir_perfil").click().run()
+    assert app.title[0].value == "Perfil de un lugar"
+    ir(app, "inicio")
     app.button(key="ir_alza").click().run()
     sin_errores(app, "botón de la tarjeta")
     assert app.title[0].value == "Delitos al alza"
@@ -428,3 +434,173 @@ def test_tipos_de_delito_compara_varios_lugares(app):
     assert any("no tiene subcategorías" in c.value for c in app.caption)
     app.button(key="ninguno_estados").click().run()
     assert any("Seleccione al menos un estado" in i.value for i in app.info)
+
+
+def test_las_barras_muestran_la_referencia_como_barra_rosa(app):
+    ir(app, "comparar")
+    barras = graficas(app)[0]
+    color = barras["layer"][0]["encoding"]["color"]["scale"]
+    assert "Nacional" in color["domain"] and "#E4007C" in color["range"], "la referencia es una barra más"
+    assert any("barra rosa" in c.value for c in app.caption)
+    assert not any("línea rosa punteada" in c.value for c in app.caption)
+
+
+def test_concentracion_y_bien_juridico(app):
+    ir(app, "comparar")
+    assert "Concentración de los delitos" in [s.value for s in app.subheader]
+    assert any("La mitad de los delitos registrados en los" in m.value for m in app.markdown)
+    ir(app, "tipos-de-delito")
+    app.radio(key="p_del_agrupar").set_value("Bien jurídico afectado").run()
+    sin_errores(app, "tipos de delito › bien jurídico")
+    assert "Todos los delitos por bien jurídico afectado y lugar" in [s.value for s in app.subheader]
+    app.selectbox(key="p_delito_tipo").set_value("Robo").run()
+    assert not [r for r in app.radio if r.key == "p_del_agrupar"], "solo con «Todos los delitos»"
+
+
+def test_periodo_acumulado_del_anio(app):
+    ir(app, "comparar")
+    assert "Enero a octubre 2026" in app.selectbox(key="p_comp_ventana").options
+    app.selectbox(key="p_comp_ventana").set_value("Enero a octubre 2026").run()
+    sin_errores(app, "comparar › acumulado")
+    assert any("enero 2026 a octubre 2026, comparado con enero 2025 a octubre 2025" in c.value for c in app.caption)
+
+
+# ----------------------------------------------------------------------------- Evolución en el tiempo
+
+def test_comparar_delitos_en_un_lugar(app):
+    ir(app, "evolucion")
+    app.radio(key="p_evo_vista").set_value("Comparar delitos").run()
+    lista = app.multiselect(key="p_lista_delitos")
+    assert len(lista.value) == 3, "los tres tipos de delito más frecuentes"
+    app.selectbox(key="p_delito_tipo").set_value("Homicidio").run()
+    app.selectbox(key="p_delito_subtipo_Homicidio").set_value("Homicidio doloso").run()
+    app.button(key="evo_agregar_delito").click().run()
+    sin_errores(app, "agregar delito")
+    assert app.multiselect(key="p_lista_delitos").value[-1] == "Homicidio|Homicidio doloso|"
+    app.selectbox(key="p_evo_del_lugar_estados").set_value("Jalisco").run()
+    sin_errores(app, "comparar delitos en Jalisco")
+    assert "Delitos por 100 mil hab. (mensual): Jalisco" in [s.value for s in app.subheader]
+    app.multiselect(key="p_lista_delitos").set_value([]).run()
+    assert any("Agregue al menos un delito" in i.value for i in app.info)
+
+
+def test_indice_posicion_y_meses_fuera_de_lo_habitual(app):
+    ir(app, "evolucion")
+    app.radio(key="p_evo_indicador").set_value("Índice (primer periodo = 100)").run()
+    sin_errores(app, "índice")
+    app.radio(key="p_evo_vista").set_value("Posición en la clasificación").run()
+    sin_errores(app, "posición")
+    assert "2026 (enero a octubre)" in app.dataframe[0].value.to_string(), "el año en curso, con sus meses"
+    app.radio(key="p_evo_vista").set_value("Tendencia y estacionalidad").run()
+    sin_errores(app, "tendencia")
+    assert "**Calendario: cada mes de cada año**" in [m.value for m in app.markdown]
+    assert "**Meses fuera de lo habitual**" in [m.value for m in app.markdown]
+
+
+# ----------------------------------------------------------------------------- Lista de lugares
+
+def agregar(at: AppTest, estado: int, clave: str) -> None:
+    at.selectbox(key="lista_estado").set_value(estado).run()
+    at.selectbox(key="lista_lugar").set_value(clave).run()
+    at.button(key="lista_agregar").click().run()
+
+
+def test_lista_de_lugares_de_cualquier_estado_y_nivel(app):
+    app.radio(key="nivel").set_value("Lista de lugares").run()
+    assert any("pulse **Agregar**" in i.value for i in app.info)
+    recorrer(app, "lista vacía", ANALISIS)
+    ir(app, "comparar")
+    agregar(app, 14, "m:14120")
+    agregar(app, 5, "e:5")
+    agregar(app, 5, "z:La Laguna")
+    agregar(app, 14, "m:14120")  # repetido: no se agrega dos veces
+    assert app.multiselect(key="sel_lista").value == ["m:14120", "e:5", "z:La Laguna"]
+    recorrer(app, "lista de lugares", ANALISIS)
+    ir(app, "comparar")
+    nombres = list(app.dataframe[0].value.reset_index()["nombre"])
+    assert {"Zapopan (Jalisco)", "Coahuila", "Zona metropolitana de La Laguna"} <= set(nombres)
+    ir(app, "mapa")
+    assert len(graficas(app)) == 1, "estados, municipios y metrópolis en un mismo mapa"
+    app.button(key="lista_ninguno").click().run()
+    assert app.multiselect(key="sel_lista").value == []
+
+
+# ----------------------------------------------------------------------------- Perfil de un lugar
+
+def test_perfil_de_un_lugar(app):
+    ir(app, "perfil")
+    sin_errores(app, "perfil del país")
+    assert app.header[0].value == "Nacional"
+    for estado, clave, nombre in [(14, "m:14120", "Zapopan (Jalisco)"), (14, "z:Guadalajara",
+                                                                           "Zona metropolitana de Guadalajara"),
+                                  (14, "e:14", "Jalisco"), (24, "m:24059", "Villa de Pozos (San Luis Potosí)")]:
+        app.selectbox(key="p_perfil_estado").set_value(estado).run()
+        app.selectbox(key="p_perfil_lugar").set_value(clave).run()
+        sin_errores(app, f"perfil › {clave}")
+        assert app.header[0].value == nombre
+    app.selectbox(key="p_perfil_estado").set_value(14).run()
+    assert app.selectbox(key="p_perfil_lugar").value == "e:14", "al cambiar de estado, el estado completo"
+    app.selectbox(key="p_perfil_lugar").set_value("m:14120").run()
+    subtitulos = [s.value for s in app.subheader]
+    assert subtitulos == ["Frente a su zona metropolitana, su estado y el país", "Delitos más frecuentes",
+                          "Delitos con mayor aumento",
+                          "Evolución en los últimos tres años", "Posición año por año",
+                          "Municipios con población similar"]
+    assert any("en la zona metropolitana de Guadalajara" in c.value for c in app.caption)
+    barras = json.dumps(graficas(app)[0])
+    assert "Zona metropolitana de Guadalajara" in barras and "Jalisco" in barras, "su metrópoli y su estado"
+    metricas = {m.label: m.value for m in app.metric}
+    assert metricas["Posición por tasa"].endswith("de 11"), "entre los municipios de Jalisco con población"
+    app.selectbox(key="p_delito_tipo").set_value("Tortura").run()
+    app.selectbox(key="p_perfil_ventana").set_value("2025").run()
+    sin_errores(app, "perfil › Tortura 2025")
+    assert any("No hay cifras" in i.value for i in app.info)
+    app.selectbox(key="p_perfil_ventana").set_value("Últimos 12 meses").run()
+    sin_errores(app, "perfil › Tortura")
+    # La elección se conserva al cambiar de sección.
+    ir(app, "inicio")
+    ir(app, "perfil")
+    assert app.selectbox(key="p_perfil_lugar").value == "m:14120"
+
+
+# ----------------------------------------------------------------------------- dirección de la página
+
+def parametros(at: AppTest) -> dict:
+    return {k: list(at.query_params[k]) if isinstance(at.query_params[k], list) else [at.query_params[k]]
+            for k in at.query_params}
+
+
+def abrir(datos, consulta: dict, url: str) -> AppTest:
+    at = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=120)
+    for clave, valor in consulta.items():
+        at.query_params[clave] = valor
+    at.run()
+    return ir(at, url)
+
+
+def test_la_direccion_guarda_y_restaura_la_consulta(datos):
+    consulta = {"nivel": "municipios", "estado": "14", "metropoli": "Guadalajara",
+                "lugar": ["Zapopan", "Tonalá", "No existe"], "tipo": "Robo", "subtipo": "Robo a casa habitación"}
+    at = abrir(datos, consulta, "comparar")
+    sin_errores(at, "consulta restaurada")
+    assert at.radio(key="nivel").value == "Municipios"
+    assert at.selectbox(key="mun_estado").value == 14
+    assert at.multiselect(key="sel_mun_14_Guadalajara").value == ["Zapopan", "Tonalá"], "se ignora lo inválido"
+    assert at.selectbox(key="p_delito_subtipo_Robo").value == "Robo a casa habitación"
+    escritos = parametros(at)
+    assert escritos["lugar"] == ["Zapopan", "Tonalá"] and escritos["tipo"] == ["Robo"]
+    assert not parametros(ir(at, "inicio")), "Inicio no lleva parámetros"
+    assert any("Guardar esta consulta" in c.value for c in ir(at, "comparar").caption)
+
+
+def test_la_direccion_del_perfil_y_de_la_lista(datos):
+    at = abrir(datos, {"perfil": "z:Guadalajara", "tipo": "Homicidio"}, "perfil")
+    sin_errores(at, "perfil desde la dirección")
+    assert at.header[0].value == "Zona metropolitana de Guadalajara"
+    assert at.selectbox(key="p_perfil_estado").value == 14
+    assert parametros(at) == {"perfil": ["z:Guadalajara"], "tipo": ["Homicidio"]}
+    at = abrir(datos, {"perfil": "m:99999"}, "perfil")
+    assert at.header[0].value == "Nacional", "un lugar que no existe se ignora"
+    at = abrir(datos, {"nivel": "lista", "lugar": ["e:14", "m:5035", "x:1"]}, "comparar")
+    sin_errores(at, "lista desde la dirección")
+    assert at.multiselect(key="sel_lista").value == ["e:14", "m:5035"]

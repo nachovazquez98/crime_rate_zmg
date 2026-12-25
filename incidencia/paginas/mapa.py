@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from incidencia import componentes as ui
+from incidencia import enlace
 from incidencia import geografia as geo
 from incidencia import lugares
 from incidencia import procesamiento as dp
@@ -40,6 +41,9 @@ def pagina(d: dp.Datos) -> None:
         ui.resumen_ajustes(DESCRIPCION_INDICADORES[indicador])
 
     columna, formato = INDICADORES[indicador]
+    if not ctx.unidades:  # lista de lugares vacía
+        ui.pedir_seleccion(ctx)
+        return
     tabla = dp.tabla_comparativa(d, ctx.unidades + (ctx.referencia,), ctx.ids, opcion)
     referencia = tabla.loc[ctx.referencia.nombre]
     tabla = tabla.drop(ctx.referencia.nombre)
@@ -60,6 +64,8 @@ def pagina(d: dp.Datos) -> None:
         cve_ent = int(tabla["cve_mun"].iloc[0]) // 1000
         grafica = geo.coropletas(geo.municipios(cve_ent), "cve_mun", tabla, columna, indicador, formato,
                                  divergente)
+    elif ctx.nivel == dp.LISTA:
+        grafica = _mapa_lista(d, ctx, tabla, columna, indicador, formato, divergente)
     else:
         puntos = _ubicar_metropolis(d, ctx, tabla)
         estados_ = {c // 1000 for u in ctx.unidades for c in u.cves}
@@ -70,6 +76,27 @@ def pagina(d: dp.Datos) -> None:
     ui.nota_lectura(_lectura(ctx, columna))
     st.caption(f"Límites geográficos: {geo.FUENTE}.")
     _datos(ctx, tabla, columna)
+    enlace.mostrar_enlace()
+
+
+def _mapa_lista(d: dp.Datos, ctx, tabla: pd.DataFrame, columna: str, indicador: str, formato: str,
+                divergente: bool):
+    """Estados y municipios de la lista como áreas y sus metrópolis como círculos, sobre sus estados."""
+    por_tipo = {"e": [], "m": [], "z": []}
+    for unidad in ctx.unidades:
+        por_tipo[unidad.clave[:1]].append(unidad)
+    estados_geo = {e["properties"]["cve_ent"]: e for e in geo.estados()}
+    areas = [geo.con_cifras(estados_geo[u.cves[0] // 1000], tabla.loc[u.nombre], columna)
+             for u in por_tipo["e"] if u.cves[0] // 1000 in estados_geo]
+    for u in por_tipo["m"]:
+        entidad = next((e for e in geo.municipios(u.cves[0] // 1000) if e["properties"]["cve_mun"] == u.cves[0]), None)
+        if entidad is not None:
+            areas.append(geo.con_cifras(entidad, tabla.loc[u.nombre], columna))
+    puntos = _ubicar_metropolis(d, ctx, tabla.loc[[u.nombre for u in por_tipo["z"]]]) if por_tipo["z"] else None
+    # De fondo, los estados donde están los lugares de la lista: el mapa se ajusta a ellos.
+    presentes = {c // 1000 for u in ctx.unidades for c in u.cves}
+    fondo = [e for cve, e in estados_geo.items() if cve in presentes]
+    return geo.lugares_mixtos(fondo, areas, puntos, columna, indicador, formato, divergente)
 
 
 def _ubicar_metropolis(d: dp.Datos, ctx, tabla: pd.DataFrame) -> pd.DataFrame:
@@ -90,7 +117,10 @@ def _ubicar_metropolis(d: dp.Datos, ctx, tabla: pd.DataFrame) -> pd.DataFrame:
 
 
 def _lectura(ctx, columna: str) -> str:
-    if ctx.nivel == "Zonas metropolitanas":
+    if ctx.nivel == dp.LISTA:
+        texto = ("Cada área es un estado o un municipio de la lista; cada círculo, una zona metropolitana, con un "
+                 "tamaño que indica su población. ")
+    elif ctx.nivel == "Zonas metropolitanas":
         texto = "Cada círculo es una metrópoli: su tamaño indica la población y su color, el valor. "
     else:
         texto = f"Cada área es {ctx.g('un', 'una')} {ctx.singular}. "

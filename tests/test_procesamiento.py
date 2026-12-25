@@ -196,3 +196,92 @@ def test_nivel_en_que_se_divide_el_delito_elegido(datos):
     # Un tipo con un solo subtipo y una sola modalidad no tiene subcategorías.
     assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Homicidio"), "tipo") is None
     assert dp.nivel_desglose(datos, dp.ids_delito(datos, "Extorsión"), "tipo") == "subtipo"
+
+
+# ----------------------------------------------------------------------------- lugares de cualquier nivel
+
+def test_lugares_por_clave(datos):
+    jalisco = dp.unidad_por_clave(datos, "e:14")
+    assert (jalisco.nombre, jalisco.tipo, len(jalisco.cves)) == ("Jalisco", "Estado", 11)
+    zapopan = dp.unidad_por_clave(datos, "m:14120")
+    assert (zapopan.nombre, zapopan.cves, zapopan.entidad) == ("Zapopan (Jalisco)", (14120,), "Jalisco")
+    laguna = dp.unidad_por_clave(datos, "z:La Laguna")
+    assert laguna.nombre == "Zona metropolitana de La Laguna" and {5035, 10007} <= set(laguna.cves)
+    assert dp.unidad_por_clave(datos, dp.NACIONAL) == dp.unidad_nacional(datos)
+    for invalida in ["e:99", "m:14999", "m:abc", "z:No existe", "x:1", "", "14120"]:
+        assert dp.unidad_por_clave(datos, invalida) is None, invalida
+    assert [dp.nivel_de_clave(c) for c in ["e:14", "z:La Laguna", "m:14120", dp.NACIONAL]] == [
+        "Estados", "Zonas metropolitanas", "Municipios", "Nacional"]
+    assert dp.estado_de_clave(datos, "z:La Laguna") == 5 and dp.estado_de_clave(datos, dp.NACIONAL) is None
+
+
+def test_lugares_del_estado_en_orden(datos):
+    lugares = dp.lugares_del_estado(datos, 14)
+    claves = list(lugares)
+    assert claves[0] == "e:14" and lugares["e:14"] == "Todo el estado"
+    assert claves[1] == "z:Guadalajara", "las metrópolis, de la más poblada a la menos poblada"
+    municipios = [lugares[c] for c in claves if c.startswith("m:")]
+    assert municipios[0] == "Acatlán de Juárez" and municipios.index("El Salto") < municipios.index("Guadalajara")
+    assert len(municipios) == 11
+
+
+def test_tasas_municipales_coinciden_con_la_tabla_comparativa(datos):
+    robo = dp.ids_delito(datos, "Robo")
+    rapidas = dp.tasas_municipales(datos, robo, dp.ULTIMOS_12)
+    unidades = dp.unidades_municipios(datos, 14)
+    tabla = dp.tabla_comparativa(datos, unidades, robo, dp.ULTIMOS_12)
+    for u in unidades:
+        assert rapidas.loc[u.cves[0], "tasa"] == pytest.approx(tabla.loc[u.nombre, "tasa"])
+
+
+# ----------------------------------------------------------------------------- periodos y posiciones
+
+def test_periodo_acumulado_del_anio(datos):
+    opciones = dp.opciones_ventana(datos)
+    assert opciones[:2] == [dp.ULTIMOS_12, "Enero a octubre 2026"]
+    inicio, fin, inicio_ant, fin_ant = dp.ventana(datos, "Enero a octubre 2026")
+    assert (inicio, fin) == (pd.Timestamp("2026-01-01"), pd.Timestamp("2026-10-01"))
+    assert (inicio_ant, fin_ant) == (pd.Timestamp("2025-01-01"), pd.Timestamp("2025-10-01"))
+    assert dp.periodos_anuales(datos)[-1][0] == "2026 (enero a octubre)"
+    assert dp.periodos_anuales(datos)[0][0] == "2015"
+
+
+def test_posiciones_anuales(datos):
+    unidades = dp.unidades_municipios(datos, 14)
+    posiciones, tasas = dp.posiciones_anuales(datos, unidades)
+    assert list(posiciones.index) == [p[0] for p in dp.periodos_anuales(datos)]
+    for periodo, fila in posiciones.iterrows():
+        assert sorted(fila.dropna().astype(int)) == list(range(1, fila.notna().sum() + 1)), periodo
+        assert fila.idxmin() == tasas.loc[periodo].idxmax(), "la posición 1 es la tasa más alta"
+
+
+def test_delito_de_categorias(datos):
+    assert dp.delito_de_categorias(datos) == (None, dp.TODOS_LOS_DELITOS, None)
+    ids, nombre, nivel = dp.delito_de_categorias(datos, "Robo", "Robo de vehículo automotor", "Con violencia")
+    assert (nombre, nivel) == ("Robo de vehículo automotor › Con violencia", "modalidad") and len(ids) >= 1
+    assert dp.delito_de_categorias(datos, "Robo")[1:] == ("Robo", "tipo")
+    assert dp.categorias_vigentes(datos, "Robo", "Robo a casa habitación")
+    assert not dp.categorias_vigentes(datos, "Robo", "No existe")
+    assert not dp.categorias_vigentes(datos, None, "Robo a casa habitación")
+
+
+def test_texto_del_delito_en_la_direccion():
+    from incidencia import enlace
+    for categorias in [("Robo", None, None), ("Robo", "Robo de vehículo automotor", "Con violencia"),
+                       (None, None, None)]:
+        assert enlace.categorias_de_texto(enlace.texto_delito(categorias)) == categorias
+    assert enlace.texto_delito(("Homicidio", "Homicidio doloso", None)) == "Homicidio|Homicidio doloso|"
+    assert enlace.categorias_de_texto(None) is None
+
+
+def test_meses_fuera_de_lo_habitual():
+    from incidencia import componentes as ui
+    fechas = pd.date_range("2020-01-01", periods=48, freq="MS")
+    tendencia = pd.Series(100.0, index=fechas)
+    estacionalidad = pd.Series(np.tile(np.linspace(-5, 5, 12), 4), index=fechas)
+    residual = pd.Series(np.random.default_rng(0).normal(0, 1, 48), index=fechas)
+    residual.iloc[30] = 25  # un mes muy por encima de lo esperado
+    tabla = pd.DataFrame({"Original": tendencia + estacionalidad + residual, "Tendencia": tendencia,
+                          "Estacionalidad": estacionalidad, "Residual": residual})
+    atipicos = ui.meses_atipicos(tabla)
+    assert atipicos.index[0] == fechas[30] and atipicos["diferencia_pct"].iloc[0] > 20

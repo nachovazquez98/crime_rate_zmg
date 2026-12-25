@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -20,7 +21,10 @@ PERIODOS = {"Mensual": "MS", "Trimestral": "QS", "Semestral": "6MS", "Anual": "Y
 MESES_POR_PERIODO = {"Mensual": 1, "Trimestral": 3, "Semestral": 6, "Anual": 12}
 NIVELES_DELITO = {"Tipo de delito": "tipo", "Subtipo de delito": "subtipo", "Modalidad": "modalidad"}
 NIVELES_CATALOGO = list(NIVELES_DELITO.values())
+BIEN_JURIDICO = "bien_juridico"  # agrupación de los tipos de delito según el bien jurídico afectado
 ULTIMOS_12 = "Últimos 12 meses"
+TODOS_LOS_DELITOS = "Todos los delitos"
+LISTA = "Lista de lugares"  # nivel de análisis con lugares de cualquier estado y nivel
 
 # Nombres oficiales largos -> nombres cortos y sin ambigüedad ("México" se confunde con el país).
 NOMBRES_ESTADOS = {
@@ -63,22 +67,24 @@ class Unidad:
     nombre: str
     cves: tuple
     entidad: str = ""              # estado(s) donde está
-    tipo: str = ""                 # solo metrópolis
+    tipo: str = ""                 # tipo de metrópoli; en la lista de lugares, también «Estado» o «Municipio»
+    clave: str = ""                # solo en la lista de lugares y el perfil: «e:14», «m:14120», «z:Guadalajara»
 
 
 @dataclass(frozen=True)
 class Contexto:
     """Lo elegido en el recuadro «1. Lugares» y, en el recuadro «2. Ajustes» de cada sección, el delito."""
-    nivel: str                     # "Estados", "Zonas metropolitanas" o "Municipios"
-    plural: str                    # "estados", "zonas metropolitanas", "municipios"
-    singular: str                  # "estado", "zona metropolitana", "municipio"
+    nivel: str                     # "Estados", "Zonas metropolitanas", "Municipios" o "Lista de lugares"
+    plural: str                    # "estados", "zonas metropolitanas", "municipios", "lugares"
+    singular: str                  # "estado", "zona metropolitana", "municipio", "lugar"
     referencia: Unidad             # Nacional, el total del estado o el de su zona metropolitana
     unidades: tuple                # todas las unidades que se pueden comparar
     seleccion: tuple               # nombres de los lugares elegidos (en Tipos de delito, uno solo)
     ids: Optional[tuple] = None    # filtro de delito de la sección (None = todos)
-    delito: str = "Todos los delitos"
+    delito: str = TODOS_LOS_DELITOS
     clave: str = field(default="")  # identifica el contexto, para las claves de los widgets
     nivel_delito: Optional[str] = None  # nivel del delito elegido: "tipo", "subtipo", "modalidad" o None (todos)
+    categorias: tuple = (None, None, None)  # (tipo, subtipo, modalidad) del delito elegido; None = todos
 
     def unidad(self, nombre: str) -> Unidad:
         if nombre == self.referencia.nombre:
@@ -153,6 +159,7 @@ def _homologar(catalogo: pd.DataFrame) -> pd.DataFrame:
 def _agregar_etiquetas(catalogo: pd.DataFrame) -> pd.DataFrame:
     """Nombres legibles por nivel; si un nombre se repite en varios padres se antepone el padre."""
     cat = catalogo.copy()
+    cat["etiqueta_bien_juridico"] = cat["bien_juridico"]
     cat["etiqueta_tipo"] = cat["tipo"]
     repetido = cat["subtipo"].map(cat.groupby("subtipo")["tipo"].nunique() > 1)
     cat["etiqueta_subtipo"] = np.where(repetido, cat["tipo"] + " › " + cat["subtipo"], cat["subtipo"])
@@ -235,6 +242,76 @@ def metropolis_del_estado(d: Datos, cve_ent: int) -> tuple:
     return tuple(sorted(unidades_metropolis(d, cve_ent=cve_ent), key=poblacion_en_estado, reverse=True))
 
 
+# Claves de lugar de cualquier nivel (lista de lugares, perfil y dirección de la página): «e:14» (estado),
+# «m:14120» (municipio), «z:Guadalajara» (metrópoli) y «nacional».
+NACIONAL = "nacional"
+
+
+def _orden_alfabetico(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def nombre_metropoli(unidad: Unidad) -> str:
+    """«Zona metropolitana de Guadalajara», «Metrópoli municipal de Juárez», «Zona conurbada de Ocotlán»."""
+    return f"{unidad.tipo} de {unidad.nombre}"
+
+
+def unidad_por_clave(d: Datos, clave: str) -> Optional[Unidad]:
+    """Lugar de cualquier nivel a partir de su clave; None si la clave no existe en los datos.
+
+    Los nombres no se repiten entre niveles: el estado lleva su nombre («Jalisco»), el municipio el de su estado
+    entre paréntesis («Zapopan (Jalisco)») y la metrópoli su tipo («Zona metropolitana de Guadalajara»).
+    """
+    if clave == NACIONAL:
+        return unidad_nacional(d)
+    tipo, _, valor = str(clave).partition(":")
+    try:
+        if tipo == "e":
+            cve = int(valor)
+            municipios = d.municipios[d.municipios["cve_ent"] == cve]
+            if municipios.empty:
+                return None
+            entidad = municipios["entidad"].iloc[0]
+            return Unidad(entidad, tuple(municipios.index), entidad, "Estado", clave)
+        if tipo == "m":
+            cve = int(valor)
+            if cve not in d.municipios.index:
+                return None
+            fila = d.municipios.loc[cve]
+            return Unidad(f"{fila['municipio']} ({fila['entidad']})", (cve,), fila["entidad"], "Municipio", clave)
+    except ValueError:
+        return None
+    if tipo == "z":
+        metro = next((u for u in unidades_metropolis(d) if u.nombre == valor), None)
+        return (None if metro is None else
+                Unidad(nombre_metropoli(metro), metro.cves, metro.entidad, metro.tipo, clave))
+    return None
+
+
+def nivel_de_clave(clave: str) -> str:
+    """Nivel de análisis al que pertenece un lugar: «Estados», «Zonas metropolitanas» o «Municipios»."""
+    return {"e": "Estados", "z": "Zonas metropolitanas", "m": "Municipios"}.get(str(clave)[:1], "Nacional")
+
+
+def lugares_del_estado(d: Datos, cve_ent: int) -> dict:
+    """Clave -> nombre de los lugares de un estado, en este orden: el estado completo («Todo el estado»), sus
+    metrópolis (de la más poblada a la menos poblada) y sus municipios (en orden alfabético)."""
+    municipios = d.municipios[d.municipios["cve_ent"] == cve_ent]["municipio"]
+    lugares = {f"e:{cve_ent}": "Todo el estado"}
+    lugares.update({f"z:{u.nombre}": nombre_metropoli(u) for u in metropolis_del_estado(d, cve_ent)})
+    lugares.update({f"m:{c}": municipios[c] for c in sorted(municipios.index,
+                                                            key=lambda c: _orden_alfabetico(municipios[c]))})
+    return lugares
+
+
+def estado_de_clave(d: Datos, clave: str) -> Optional[int]:
+    """Estado de un lugar (el primero, en una metrópoli de varios estados)."""
+    unidad = unidad_por_clave(d, clave)
+    if unidad is None or clave == NACIONAL:
+        return None
+    return int(unidad.cves[0]) // 1000
+
+
 def metropoli_de(d: Datos) -> pd.Series:
     """cve_mun -> metrópoli oficial a la que pertenece."""
     return d.metropolis.drop_duplicates("cve_mun").set_index("cve_mun")["metropoli"]
@@ -315,11 +392,23 @@ def periodo_incompleto(d: Datos, periodo: str) -> Optional[str]:
 
 # ----------------------------------------------------------------------------- comparaciones
 
+def opcion_acumulado(d: Datos) -> Optional[str]:
+    """Del 1 de enero al último mes publicado del año en curso (p. ej. «Enero a octubre 2026»).
+
+    None si el último mes publicado es diciembre (el año completo ya es una opción).
+    """
+    fin = d.fechas[-1]
+    if fin.month == 12 or pd.Timestamp(f"{fin.year}-01-01") < d.fechas[0]:
+        return None
+    return mes_texto(fin).capitalize() if fin.month == 1 else f"Enero a {mes_texto(fin)}"
+
+
 def opciones_ventana(d: Datos) -> list:
-    """'Últimos 12 meses' y los años completos, del más reciente al más antiguo."""
+    """'Últimos 12 meses', el acumulado del año en curso y los años completos, del más reciente al más antiguo."""
     anios = sorted({f.year for f in d.fechas}, reverse=True)
     completos = [a for a in anios if pd.Timestamp(f"{a}-12-01") <= d.fechas[-1] and pd.Timestamp(f"{a}-01-01") >= d.fechas[0]]
-    return [ULTIMOS_12, *[str(a) for a in completos]]
+    acumulado = opcion_acumulado(d)
+    return [ULTIMOS_12, *([acumulado] if acumulado else []), *[str(a) for a in completos]]
 
 
 def ventana(d: Datos, opcion: str) -> tuple:
@@ -327,6 +416,9 @@ def ventana(d: Datos, opcion: str) -> tuple:
     if opcion == ULTIMOS_12:
         fin = d.fechas[-1]
         inicio = fin - pd.DateOffset(months=11)
+    elif opcion == opcion_acumulado(d):
+        fin = d.fechas[-1]
+        inicio = pd.Timestamp(f"{fin.year}-01-01")
     else:
         inicio, fin = pd.Timestamp(f"{opcion}-01-01"), pd.Timestamp(f"{opcion}-12-01")
     inicio_ant, fin_ant = inicio - pd.DateOffset(months=12), fin - pd.DateOffset(months=12)
@@ -362,6 +454,17 @@ def tabla_comparativa(d: Datos, unidades, ids, opcion: str) -> pd.DataFrame:
     tabla["tipo"] = [info[n].tipo for n in tabla.index]
     tabla.index.name = "nombre"
     return tabla
+
+
+def tasas_municipales(d: Datos, ids, opcion: str) -> pd.DataFrame:
+    """Delitos, población y tasa de todos los municipios del país en la ventana elegida (índice: cve_mun).
+
+    Equivale a ``tabla_comparativa`` con un municipio por unidad, sin construir las unidades.
+    """
+    inicio, fin, _, _ = ventana(d, opcion)
+    delitos = _matriz(d.marca, tuple(ids) if ids is not None else None).loc[inicio:fin].sum(min_count=1)
+    poblacion = d.poblacion.loc[inicio:fin].mean()
+    return pd.DataFrame({"delitos": delitos, "poblacion": poblacion, "tasa": delitos / poblacion * 100_000})
 
 
 def resumen(d: Datos, unidad: Unidad, ids=None) -> dict:
@@ -497,6 +600,66 @@ def nivel_desglose(d: Datos, ids, nivel_delito: Optional[str], sin_filtro: str =
         if cat[f"etiqueta_{nivel}"].nunique() > 1:
             return nivel
     return None
+
+
+def delito_de_categorias(d: Datos, tipo: Optional[str] = None, subtipo: Optional[str] = None,
+                         modalidad: Optional[str] = None) -> tuple:
+    """(ids, nombre, nivel) del delito. Con modalidad, ``subtipo`` es el subtipo al que pertenece.
+
+    El nombre es el del nivel más detallado; una modalidad lleva antes su subtipo («Robo a negocio › Con
+    violencia»). Sin tipo, todos los delitos.
+    """
+    if tipo is None:
+        return None, TODOS_LOS_DELITOS, None
+    if modalidad is not None:
+        return ids_delito(d, tipo, subtipo, modalidad), f"{subtipo or tipo} › {modalidad}", "modalidad"
+    if subtipo is not None:
+        return ids_delito(d, tipo, subtipo), subtipo, "subtipo"
+    return ids_delito(d, tipo), tipo, "tipo"
+
+
+def categorias_vigentes(d: Datos, tipo: Optional[str], subtipo: Optional[str] = None,
+                        modalidad: Optional[str] = None) -> bool:
+    """True si las categorías existen en el catálogo vigente (las que ofrece el filtro de delito)."""
+    if tipo is None:
+        return subtipo is None and modalidad is None
+    cat = catalogo_vigente(d)
+    cat = cat[cat["tipo"] == tipo]
+    if subtipo is not None:
+        cat = cat[cat["subtipo"] == subtipo]
+    if modalidad is not None:
+        cat = cat[cat["modalidad"] == modalidad]
+    return not cat.empty
+
+
+def periodos_anuales(d: Datos) -> list:
+    """(etiqueta, inicio, fin) de cada año completo y del acumulado del año en curso, del más antiguo al más reciente."""
+    periodos = []
+    for anio in sorted({f.year for f in d.fechas}):
+        inicio, fin = pd.Timestamp(f"{anio}-01-01"), min(pd.Timestamp(f"{anio}-12-01"), d.fechas[-1])
+        if inicio < d.fechas[0]:
+            continue
+        mes = dx.MESES[fin.month - 1].lower()
+        etiqueta = (str(anio) if fin.month == 12 else f"{anio} (enero)" if fin.month == 1
+                    else f"{anio} (enero a {mes})")
+        periodos.append((etiqueta, inicio, fin))
+    return periodos
+
+
+def posiciones_anuales(d: Datos, unidades, ids=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Posición de cada unidad entre ``unidades`` (1 = la tasa más alta) en cada año.
+
+    Regresa las posiciones y las tasas (filas: periodos de ``periodos_anuales``; columnas: unidades). Las
+    unidades sin población o sin cifras en un año quedan sin posición ese año.
+    """
+    conteos, poblacion = series(d, unidades, ids)
+    posiciones, tasas = {}, {}
+    for etiqueta, inicio, fin in periodos_anuales(d):
+        delitos = conteos.loc[inicio:fin].sum(min_count=1)
+        tasa = delitos / poblacion.loc[inicio:fin].mean() * 100_000
+        tasas[etiqueta] = tasa
+        posiciones[etiqueta] = tasa.rank(ascending=False, method="min")
+    return pd.DataFrame(posiciones).T, pd.DataFrame(tasas).T
 
 
 def solo_desde_cambio(d: Datos, ids) -> bool:

@@ -1,6 +1,7 @@
 """Controles, textos de ayuda y gráficas que comparten las páginas de la app."""
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from typing import Optional
 
@@ -25,11 +26,10 @@ PALETA = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#17
 # Rosa mexicano: visible con el tema claro y con el oscuro.
 COLOR_REFERENCIA = "#E4007C"
 LINEA_REFERENCIA = "línea rosa punteada"
+BARRA_REFERENCIA = "barra rosa"
 COLUMNAS_LEYENDA = 4
 COLOR_SELECCION = "#1f77b4"
-COLOR_RESTO = "#c6dbef"
-# Gris medio para las cifras junto a las barras: legible con fondo claro y oscuro.
-COLOR_ETIQUETAS = "#8a8a8a"
+COLOR_RESTO = "#9ecae1"
 TEXTO_CAMBIO = "Nueva metodología del SESNSP"
 
 INDICADORES = {"Tasa por 100 mil hab.": "tasa", "Número de delitos": "delitos"}
@@ -52,6 +52,15 @@ def es_movil() -> bool:
     except Exception:  # fuera de una sesión (pruebas, scripts)
         return False
     return "Mobi" in agente or "Android" in agente
+
+
+def color_texto() -> str:
+    """Color de las cifras dentro de las gráficas: el del texto del tema (claro u oscuro) que usa la persona."""
+    try:
+        oscuro = st.context.theme.type == "dark"
+    except Exception:  # fuera de una sesión (pruebas, scripts)
+        oscuro = False
+    return "#FAFAFA" if oscuro else "#31333F"
 
 
 def inicial(clave: str, valor) -> None:
@@ -102,6 +111,10 @@ def nota_lectura(texto: str) -> None:
 
 def pedir_seleccion(ctx: dp.Contexto, minimo: int = 1) -> None:
     cuantos = {1: ctx.g("un", "una"), 2: "dos"}.get(minimo, str(minimo))
+    if ctx.nivel == dp.LISTA:
+        st.info(f"Agregue al menos {cuantos} {'lugar' if minimo == 1 else 'lugares'} en el recuadro **1. Lugares**: "
+                "elija el estado y el lugar, y pulse **Agregar**.", icon=":material/arrow_upward:")
+        return
     st.info(f"Seleccione al menos {cuantos} {ctx.singular if minimo == 1 else ctx.plural} en el recuadro "
             "**1. Lugares** o utilice el botón **Todos**.", icon=":material/arrow_upward:")
 
@@ -122,7 +135,8 @@ def nota_periodo(d: dp.Datos, periodo: str) -> None:
 
 # ----------------------------------------------------------------------------- controles
 
-TODOS_DELITOS, TODOS_SUBTIPOS, TODAS_MODALIDADES = "Todos los delitos", "Todos los subtipos", "Todas las modalidades"
+CLAVE_DELITO = "_delito_categorias"  # (tipo, subtipo, modalidad) del filtro; lo usa enlace.py
+TODOS_DELITOS, TODOS_SUBTIPOS, TODAS_MODALIDADES = dp.TODOS_LOS_DELITOS, "Todos los subtipos", "Todas las modalidades"
 
 
 def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
@@ -158,19 +172,14 @@ def filtro_delito(d: dp.Datos, ctx: dp.Contexto) -> dp.Contexto:
         modalidad = _elegido(clave_modalidad, modalidades, TODAS_MODALIDADES)
         columnas[-1].selectbox("Modalidad", [TODAS_MODALIDADES, *modalidades], key=clave_modalidad)
 
-    if tipo is None:
-        ids, nombre, nivel = None, TODOS_DELITOS, None
-    elif modalidad is not None:
-        ids = dp.ids_delito(d, tipo, subtipo_efectivo, modalidad)
-        nombre, nivel = f"{subtipo or tipo} › {modalidad}", "modalidad"
-    elif subtipo is not None:
-        ids, nombre, nivel = dp.ids_delito(d, tipo, subtipo), subtipo, "subtipo"
-    else:
-        ids, nombre, nivel = dp.ids_delito(d, tipo), tipo, "tipo"
+    # Con modalidad, el subtipo es el efectivo (en Feminicidio, el único subtipo, del mismo nombre que el tipo).
+    categorias = (tipo, subtipo_efectivo if modalidad is not None else subtipo, modalidad)
+    st.session_state[CLAVE_DELITO] = categorias  # para la dirección de la página (enlace.py)
+    ids, nombre, nivel = dp.delito_de_categorias(d, *categorias)
     if dp.solo_desde_cambio(d, ids):
         st.info(f"**{nombre}** se registra a partir de {dp.mes_texto(d.cambio_metodologia)}, con la "
                 "metodología RNID del SESNSP; no existen cifras de periodos anteriores.", icon=":material/info:")
-    return replace(ctx, ids=ids, delito=nombre, nivel_delito=nivel)
+    return replace(ctx, ids=ids, delito=nombre, nivel_delito=nivel, categorias=categorias)
 
 
 def _elegido(clave: str, opciones: list, todos: str) -> Optional[str]:
@@ -200,13 +209,13 @@ def metricas(d: dp.Datos, unidad: dp.Unidad, ids=None) -> None:
               help="Suma de los últimos 12 meses publicados. El cambio aparece en rojo si los delitos "
                    "aumentaron y en verde si disminuyeron.")
     c2.metric("Tasa por 100 mil hab.", "—" if pd.isna(r["tasa"]) else f"{r['tasa']:,.0f}", help=AYUDA_TASA)
-    c3.metric("Población", "—" if pd.isna(r["poblacion"]) else _numero_corto(r["poblacion"]),
+    c3.metric("Población", "—" if pd.isna(r["poblacion"]) else numero_corto(r["poblacion"]),
               help="Población promedio en esos 12 meses, según las proyecciones de CONAPO.")
     c4.metric("Datos hasta", dp.mes_texto(d.fechas[-1]).capitalize(),
               help="El SESNSP publica mensualmente las cifras del mes anterior.")
 
 
-def _numero_corto(valor: float) -> str:
+def numero_corto(valor: float) -> str:
     if valor >= 1e6:
         return f"{valor / 1e6:,.1f} millones"
     if valor >= 1e3:
@@ -338,52 +347,63 @@ def columna_entera(etiqueta: Optional[str] = None, **kwargs):
 
 def barras_ranking(tabla: pd.DataFrame, columna: str, titulo: str, seleccion=(),
                    referencia: Optional[tuple] = None, formato: str = ",.0f", leyenda: bool = True) -> None:
-    """Barras horizontales ordenadas; resalta la selección y marca la referencia con una línea."""
+    """Barras horizontales de mayor a menor; la referencia (nombre, valor) es una barra rosa más, en su lugar."""
     datos = tabla.reset_index()[["nombre", columna]].dropna()
     if datos.empty:
         st.info("No hay datos para graficar con los filtros actuales.")
         return
     if columna == "cambio_pct":
         datos["grupo"] = np.where(datos[columna] > 0, "Aumento", "Disminución")
-        escala = alt.Scale(domain=["Aumento", "Disminución"], range=["#d62728", "#2ca02c"])
+        dominio, colores = ["Aumento", "Disminución"], ["#d62728", "#2ca02c"]
     else:
         datos["grupo"] = np.where(datos["nombre"].isin(seleccion), "Seleccionados", "Otros lugares")
-        escala = alt.Scale(domain=["Seleccionados", "Otros lugares"], range=[COLOR_SELECCION, COLOR_RESTO])
+        dominio, colores = ["Seleccionados", "Otros lugares"], [COLOR_SELECCION, COLOR_RESTO]
+    # La leyenda muestra solo los grupos presentes (p. ej., en una lista de lugares no hay «Otros lugares»).
+    presentes = set(datos["grupo"])
+    pares = [(g, c) for g, c in zip(dominio, colores, strict=True) if g in presentes]
+    dominio, colores = [g for g, _ in pares], [c for _, c in pares]
+    nombre_referencia = None
+    if referencia is not None and pd.notna(referencia[1]):
+        nombre_referencia = referencia[0]
+        fila = pd.DataFrame({"nombre": [nombre_referencia], columna: [float(referencia[1])],
+                             "grupo": [nombre_referencia]})
+        datos = pd.concat([datos, fila], ignore_index=True)
+        dominio, colores = [*dominio, nombre_referencia], [*colores, COLOR_REFERENCIA]
     datos["etiqueta"] = datos[columna].map(
         lambda v: format(v, formato.replace("~", "")) + (" %" if columna == "cambio_pct" else ""))
+    movil = es_movil()
     orden = datos.sort_values(columna, ascending=False)["nombre"].tolist()
-    eje_y = alt.Y("nombre:N", sort=orden, title=None, axis=alt.Axis(labelLimit=260, labelOverlap=False))
-    barras = alt.Chart(datos).mark_bar().encode(
-        x=alt.X(f"{columna}:Q", title=titulo, scale=_escala_con_margen(datos[columna], referencia)), y=eje_y,
-        color=alt.Color("grupo:N", scale=escala, legend=alt.Legend(orient="top", title=None) if leyenda else None),
+    # Nombre y cifra de la referencia en negritas.
+    es_referencia = f"datum.value === {json.dumps(nombre_referencia)}" if nombre_referencia else "false"
+    eje_y = alt.Y("nombre:N", sort=orden, title=None, scale=alt.Scale(paddingInner=0.18),
+                  axis=alt.Axis(labelLimit=140 if movil else 280, labelOverlap=False, labelFontSize=12, ticks=False,
+                                labelFontWeight={"expr": f"{es_referencia} ? 'bold' : 'normal'"}))
+    eje_x = alt.X(f"{columna}:Q", title=titulo, scale=_escala_con_margen(datos[columna], 0.3 if movil else 0.12))
+    base = alt.Chart(datos).encode(x=eje_x, y=eje_y)
+    barras = base.mark_bar().encode(
+        color=alt.Color("grupo:N", scale=alt.Scale(domain=dominio, range=colores),
+                        legend=alt.Legend(orient="top", title=None, labelFontSize=12, columns=2 if movil else alt.Undefined)
+                        if leyenda else None),
         tooltip=[alt.Tooltip("nombre:N", title="Nombre"), alt.Tooltip(f"{columna}:Q", title=titulo, format=formato)],
     )
     # La cifra va fuera de la barra: a la derecha si es positiva y a la izquierda si es negativa.
-    textos = [barras.mark_text(align=lado, baseline="middle", dx=dx, fontSize=11)
-              .encode(text="etiqueta:N", color=alt.value(COLOR_ETIQUETAS)).transform_filter(condicion)
-              for lado, dx, condicion in [("left", 3, f"datum['{columna}'] >= 0"),
-                                          ("right", -3, f"datum['{columna}'] < 0")]]
-    capas = [barras, *textos]
-    if referencia is not None and pd.notna(referencia[1]):
-        regla = pd.DataFrame({"valor": [referencia[1]],
-                              "texto": [f"{referencia[0]}: {format(referencia[1], formato.replace('~', ''))}"]})
-        capas.append(alt.Chart(regla).mark_rule(color=COLOR_REFERENCIA, strokeDash=[6, 4], size=2.5)
-                     .encode(x="valor:Q"))
-        capas.append(alt.Chart(regla).mark_text(align="left", baseline="top", dx=4, dy=-14, fontSize=11,
-                                                color=COLOR_REFERENCIA, fontWeight="bold")
-                     .encode(x="valor:Q", y=alt.value(0), text="texto:N"))
-    # La altura incluye el eje, su título y el nombre de la referencia: unos 95 px fijos.
-    st.altair_chart(alt.layer(*capas).properties(height=24 * len(datos) + 95))
+    peso = {"expr": f"datum.grupo === {json.dumps(nombre_referencia)} ? 'bold' : 'normal'"
+            } if nombre_referencia else "normal"
+    textos = [base.mark_text(align=lado, baseline="middle", dx=dx, fontSize=13, fontWeight=peso,
+                             color=color_texto())
+              .encode(text="etiqueta:N").transform_filter(condicion)
+              for lado, dx, condicion in [("left", 4, f"datum['{columna}'] >= 0"),
+                                          ("right", -4, f"datum['{columna}'] < 0")]]
+    # Unos 30 px por barra; la altura incluye además el eje, su título y la leyenda.
+    alto = 30 * len(datos) + (85 if leyenda else 55)
+    st.altair_chart(alt.layer(barras, *textos).properties(height=alto))
 
 
-def _escala_con_margen(valores: pd.Series, referencia: Optional[tuple]) -> alt.Scale:
+def _escala_con_margen(valores: pd.Series, margen: float = 0.12) -> alt.Scale:
     """Escala del eje con espacio para las cifras junto a los extremos de las barras."""
-    extremos = [0.0, float(valores.min()), float(valores.max())]
-    if referencia is not None and pd.notna(referencia[1]):
-        extremos.append(float(referencia[1]))
-    bajo, alto = min(extremos), max(extremos)
-    margen = 0.12 * ((alto - bajo) or 1)
-    return alt.Scale(domain=[bajo - margen if bajo < 0 else 0, alto + margen if alto > 0 else 0], nice=False)
+    bajo, alto = min(0.0, float(valores.min())), max(0.0, float(valores.max()))
+    espacio = margen * ((alto - bajo) or 1)
+    return alt.Scale(domain=[bajo - espacio if bajo < 0 else 0, alto + espacio if alto > 0 else 0], nice=False)
 
 
 def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = None, n: int = 10) -> None:
@@ -411,12 +431,17 @@ def streamgraph(df: pd.DataFrame, titulo: str, cambio: Optional[pd.Timestamp] = 
     plt.close(fig)
 
 
-def descomposicion(serie: pd.Series, titulo_y: str, cambio: Optional[pd.Timestamp], archivo: str,
-                   decimales: int = 0) -> None:
+def descomposicion(serie: pd.Series, titulo_y: str, cambio: Optional[pd.Timestamp],
+                   decimales: int = 0) -> Optional[pd.DataFrame]:
+    """Gráficas de la serie, su tendencia, su estacionalidad y el residual (modelo aditivo de 12 meses).
+
+    Regresa la tabla con las cuatro series (para la tabla de datos y los meses atípicos), o None si la serie es
+    demasiado corta.
+    """
     serie = serie.dropna()
     if len(serie) < 24:
         st.warning("Se requieren al menos 24 meses con datos para separar la tendencia y la estacionalidad.")
-        return
+        return None
     resultado = seasonal_decompose(serie, model="additive", period=12, extrapolate_trend=12)
     tabla = pd.DataFrame({"Original": serie, "Tendencia": resultado.trend,
                           "Estacionalidad": resultado.seasonal, "Residual": resultado.resid})
@@ -425,7 +450,77 @@ def descomposicion(serie: pd.Series, titulo_y: str, cambio: Optional[pd.Timestam
     grafica_lineas(tabla[["Original", "Tendencia"]], titulo_y, cambio, formato)
     st.markdown("**Estacionalidad y residual**")
     grafica_lineas(tabla[["Estacionalidad", "Residual"]], titulo_y, cambio, formato, altura=330)
-    tabla_periodos(tabla, "Mensual", archivo, decimales)
+    return tabla
+
+
+def meses_atipicos(tabla: pd.DataFrame, maximo: int = 6) -> pd.DataFrame:
+    """Meses cuyo residual supera dos desviaciones estándar: muy por encima o por debajo de lo esperado.
+
+    Lo esperado es la tendencia más la estacionalidad. Regresa mes, valor, esperado y diferencia %, de la mayor a
+    la menor diferencia.
+    """
+    residual = tabla["Residual"].dropna()
+    if residual.std() == 0 or len(residual) < 24:
+        return pd.DataFrame(columns=["valor", "esperado", "diferencia_pct"])
+    esperado = tabla["Tendencia"] + tabla["Estacionalidad"]
+    fuera = residual[residual.abs() > 2 * residual.std()]
+    datos = pd.DataFrame({"valor": tabla.loc[fuera.index, "Original"], "esperado": esperado.loc[fuera.index]})
+    datos["diferencia_pct"] = (datos["valor"] / datos["esperado"] - 1) * 100
+    datos = datos.replace([np.inf, -np.inf], np.nan).dropna()
+    return datos.reindex(datos["diferencia_pct"].abs().sort_values(ascending=False).index).head(maximo)
+
+
+def calendario(serie: pd.Series, titulo: str, formato: str) -> None:
+    """Mapa de calor de una serie mensual: una fila por año y una columna por mes."""
+    serie = serie.dropna()
+    if serie.empty:
+        return
+    movil = es_movil()
+    meses = [m[:3] for m in dp.dx.MESES]
+    datos = pd.DataFrame({"anio": serie.index.year.astype(str), "mes": [meses[f.month - 1] for f in serie.index],
+                          "valor": serie.to_numpy(dtype=float)})
+    datos["texto"] = "" if movil else datos["valor"].map(lambda v: format(v, formato))
+    datos["oscuro"] = datos["valor"] > datos["valor"].min() + 0.6 * (datos["valor"].max() - datos["valor"].min())
+    base = alt.Chart(datos).encode(
+        x=alt.X("mes:O", sort=meses, title=None, axis=alt.Axis(orient="top", labelAngle=0)),
+        y=alt.Y("anio:O", title=None, sort="descending"))
+    celdas = base.mark_rect(stroke="white", strokeWidth=1).encode(
+        color=alt.Color("valor:Q", title=titulo, scale=alt.Scale(scheme="orangered"),
+                        legend=alt.Legend(orient="bottom", gradientLength=320, titleLimit=500)),
+        tooltip=[alt.Tooltip("anio:O", title="Año"), alt.Tooltip("mes:O", title="Mes"),
+                 alt.Tooltip("valor:Q", title=titulo, format=formato)])
+    textos = base.mark_text(fontSize=10).encode(
+        text="texto:N", color=alt.condition("datum.oscuro", alt.value("white"), alt.value("#222222")))
+    st.altair_chart(alt.layer(celdas, textos).properties(height=26 * datos["anio"].nunique() + 110))
+
+
+def grafica_posiciones(posiciones: pd.DataFrame, tasas: pd.DataFrame, total: pd.Series, plural: str) -> None:
+    """Posición de cada lugar en cada periodo (1 = la tasa más alta), con el número 1 arriba."""
+    datos = (posiciones.rename_axis("periodo").reset_index()
+             .melt("periodo", var_name="lugar", value_name="posicion").dropna(subset=["posicion"]))
+    if datos.empty:
+        st.info("No hay posiciones que mostrar con los filtros actuales.")
+        return
+    datos["tasa"] = [tasas.loc[f, lugar] for f, lugar in zip(datos["periodo"], datos["lugar"], strict=True)]
+    datos["de"] = datos["periodo"].map(total).astype(int)
+    orden = list(posiciones.index)
+    lugares = list(posiciones.columns)
+    maximo = int(total.max())
+    base = alt.Chart(datos).encode(
+        x=alt.X("periodo:O", sort=orden, title=None,
+                axis=alt.Axis(labelAngle=-45 if len(orden) > 8 else 0, labelLimit=220)),
+        y=alt.Y("posicion:Q", title=f"Posición entre {maximo} {plural}",
+                scale=alt.Scale(reverse=True, domain=[1, maximo], nice=False, zero=False)),
+        color=alt.Color("lugar:N", title=None, scale=alt.Scale(domain=lugares, range=PALETA[:len(lugares)]),
+                        legend=alt.Legend(orient="bottom", columns=COLUMNAS_LEYENDA, labelLimit=320)),
+        tooltip=[alt.Tooltip("lugar:N", title="Lugar"), alt.Tooltip("periodo:O", title="Periodo"),
+                 alt.Tooltip("posicion:Q", title="Posición", format=".0f"),
+                 alt.Tooltip("de:Q", title="Lugares con cifras"),
+                 alt.Tooltip("tasa:Q", title="Tasa por 100 mil hab.", format=",.1f")])
+    lineas = base.mark_line(strokeWidth=2.4, point=alt.OverlayMarkDef(size=60, filled=True))
+    textos = base.mark_text(dy=-11, fontSize=11, fontWeight="bold").encode(text=alt.Text("posicion:Q", format=".0f"))
+    filas_leyenda = -(-len(lugares) // COLUMNAS_LEYENDA)
+    st.altair_chart(alt.layer(lineas, textos).properties(height=380 + 22 * max(0, filas_leyenda - 2)))
 
 
 # ----------------------------------------------------------------------------- tablas

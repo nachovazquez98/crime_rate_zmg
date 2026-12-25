@@ -2,6 +2,25 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.9.0] - 2026-12-24
+
+### Añadido
+
+- Sección *Perfil de un lugar*: un estado, una zona metropolitana, un municipio o el país en una sola página, con su tasa frente a su zona metropolitana (en un municipio), su estado y el país, su posición por tasa entre los lugares de su nivel (y, en un municipio, entre todos los del país), sus delitos más frecuentes comparados con su estado y el país, los delitos con mayor aumento en los últimos 12 meses, su evolución en los últimos tres años, su posición año por año y los diez lugares de su nivel con la población más parecida. Usa el filtro de delito y el periodo.
+- Nivel *Lista de lugares* en el recuadro **1. Lugares** de todas las secciones de análisis, incluido el mapa: combina estados, zonas metropolitanas y municipios de cualquier estado (estado, lugar y botón **Agregar**), con el total nacional como referencia.
+- La dirección de la página guarda la consulta (lugares, delito, lista de delitos y lugar del perfil). Al abrirla, la aplicación muestra la misma consulta; al final de cada sección aparece la dirección para copiarla. Los valores que ya no existen en los datos se ignoran.
+- *Evolución en el tiempo*: vista *Comparar delitos* (hasta 10 delitos en un mismo lugar, con un mapa de calor de cada delito en cada lugar elegido), vista *Posición en la clasificación* (posición por tasa de cada lugar en cada año) e indicador *Índice (primer periodo = 100)*.
+- *Tendencia y estacionalidad*: calendario de la serie por año y mes, y lista de los meses fuera de lo habitual (residual mayor que dos desviaciones estándar).
+- Periodo acumulado del año en curso (por ejemplo, *Enero a octubre 2026*), comparado con los mismos meses del año anterior, en *Perfil*, *Mapa*, *Comparar lugares* y *Tipos de delito*.
+- *Comparar lugares*: concentración de los delitos (cuántos lugares reúnen la mitad del total y qué parte de la población vive en ellos), con su curva acumulada.
+- *Tipos de delito*: con *Todos los delitos*, el mapa de calor puede agrupar por bien jurídico afectado.
+- *Inicio*: tarjeta de *Perfil de un lugar* con la posición por tasa del municipio más poblado del país; las seis tarjetas se distribuyen en dos filas de tres.
+- *Guía y metodología*: descripción de las secciones y los indicadores nuevos.
+
+### Cambiado
+
+- Gráficas de barras: la referencia (por ejemplo, Nacional) es una barra rosa más, con su nombre y su cifra en negritas, en su lugar de la clasificación, en lugar de una línea vertical punteada. Las barras son más gruesas, las cifras más grandes y oscuras (claras con el tema oscuro), y la leyenda muestra solo los grupos presentes; en teléfonos, la leyenda ocupa dos columnas.
+
 ## [2.8.1] - 2026-12-22
 
 ### Añadido

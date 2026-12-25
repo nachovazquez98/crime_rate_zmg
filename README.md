@@ -13,8 +13,12 @@ Utiliza los datos abiertos del Secretariado Ejecutivo del Sistema Nacional de Se
 
 ## Características
 
-- **Tres niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*) y municipios. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. El comportamiento es el mismo en los 32 estados.
-- **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido.
+- **Cuatro niveles de análisis.** Estados, zonas metropolitanas (delimitación oficial *Metrópolis de México 2020*), municipios y una lista de lugares. En municipios se elige un estado y su metrópoli más poblada se elige automáticamente: sus municipios quedan seleccionados y el total de la metrópoli es la referencia de comparación. La *Lista de lugares* combina estados, zonas metropolitanas y municipios de cualquier estado (se elige el estado y el lugar, y se pulsa **Agregar**). El comportamiento es el mismo en los 32 estados.
+- **Comparación con una referencia.** Cada gráfica incluye el total nacional, estatal o metropolitano, según el nivel elegido; en las gráficas de barras es una barra rosa más, en su lugar de la clasificación, y en las de líneas, una línea rosa punteada.
+- **Perfil de un lugar.** Un estado, una zona metropolitana o un municipio en una sola página: tasa frente a su zona metropolitana (en un municipio), su estado y el país, posición entre los lugares de su nivel, delitos más frecuentes, delitos con mayor aumento, evolución de los últimos tres años, posición año por año y lugares de población similar.
+- **Varios delitos en un lugar.** La vista *Comparar delitos* de *Evolución en el tiempo* muestra hasta 10 delitos en el mismo lugar y cada delito en cada lugar elegido.
+- **Análisis adicionales.** Índice con el primer periodo igual a 100, posición en la clasificación de cada año, calendario por año y mes, meses fuera de lo habitual, periodo acumulado del año (enero al último mes publicado frente a los mismos meses del año anterior), concentración de los delitos y agrupación por bien jurídico afectado.
+- **Consultas guardadas en la dirección.** La dirección de la página conserva los lugares y el delito elegidos; al final de cada sección aparece para copiarla, guardarla en favoritos o compartirla.
 - **Mapas.** Tasa, número de delitos o cambio anual de cada estado, de los municipios de un estado o de las metrópolis, con los límites del Marco Geoestadístico del INEGI.
 - **Comparación del mismo delito entre varios lugares.** Varios estados, metrópolis o municipios a la vez, con un mapa de calor de las subcategorías del delito en cada lugar.
 - **Selección rápida.** Botones **Todos**, **10 más poblados** y **Ninguno**.
@@ -31,10 +35,11 @@ El menú superior cambia de sección; la aplicación no tiene barra lateral. Cad
 | Sección | Contenido |
 |---|---|
 | Inicio | Una tarjeta por sección de análisis (qué muestra, un dato actual del país y un botón para abrirla), panorama nacional e instrucciones de uso |
-| Mapa | Tasa, número de delitos o cambio anual en el mapa: áreas por estado o por municipio de un estado y círculos por metrópoli (tamaño según la población) |
-| Comparar lugares | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual |
-| Evolución en el tiempo | Series mensuales, trimestrales, semestrales o anuales; tendencia y estacionalidad; aportación de cada lugar al total |
-| Tipos de delito | Un delito comparado entre varios lugares (barras) y cada una de sus subcategorías en cada lugar (mapa de calor), por tasa, número o cambio anual |
+| Perfil de un lugar | Las cifras principales de un estado, una zona metropolitana, un municipio o el país, con su propio recuadro **1. Lugar** (estado y lugar) |
+| Mapa | Tasa, número de delitos o cambio anual en el mapa: áreas por estado o por municipio de un estado, círculos por metrópoli (tamaño según la población) o los lugares de una lista |
+| Comparar lugares | Clasificación de todos los lugares del nivel elegido por tasa, número de delitos o cambio porcentual, y concentración de los delitos |
+| Evolución en el tiempo | Series mensuales, trimestrales, semestrales o anuales de varios lugares o de varios delitos; posición en la clasificación; tendencia, estacionalidad, calendario y meses fuera de lo habitual; aportación de cada lugar al total |
+| Tipos de delito | Un delito comparado entre varios lugares (barras) y cada una de sus subcategorías, o cada bien jurídico afectado, en cada lugar (mapa de calor), por tasa, número o cambio anual |
 | Delitos al alza | Delitos con mayor aumento en los meses recientes frente al periodo inmediato anterior |
 | Guía y metodología | Fuentes, definiciones, criterios de cálculo y limitaciones |
 
@@ -100,6 +105,7 @@ Estos comandos permiten programar la actualización en un servidor (por ejemplo,
 │   ├── procesamiento.py       Carga de datos, unidades de análisis, series, tasas y tablas
 │   ├── componentes.py         Gráficas, controles y textos compartidos
 │   ├── lugares.py             Recuadro «1. Lugares»: nivel de análisis y selección de lugares
+│   ├── enlace.py              Consulta en la dirección de la página: la guarda y la restaura
 │   ├── geografia.py           Límites de estados y municipios y mapas de la sección Mapa
 │   ├── app.py                 Navegación entre secciones
 │   ├── paginas/               Una función `pagina` por sección
@@ -126,7 +132,7 @@ python herramientas/generar_mapas.py
 
 ```bash
 pip install -r requirements.txt pytest ruff
-pytest              # 89 pruebas; generan datos sintéticos y no requieren internet
+pytest              # 106 pruebas; generan datos sintéticos y no requieren internet
 ruff check .
 ```
 

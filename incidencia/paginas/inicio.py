@@ -26,24 +26,28 @@ class Seccion:
 
 
 SECCIONES = [
+    Seccion("perfil", "Perfil de un lugar", ":material/location_on:",
+            "Un estado, una zona metropolitana o un municipio en una sola página: tasa frente a su metrópoli, su estado y el país, "
+            "posición, delitos más frecuentes, aumentos y lugares de población similar.", "Consultar un perfil"),
     Seccion("mapa", "Mapa", ":material/map:",
-            "Estados, municipios de un estado o zonas metropolitanas en el mapa, coloreados según la tasa, el "
-            "número de delitos o el cambio anual.", "Consultar el mapa"),
+            "Estados, municipios de un estado, zonas metropolitanas o una lista de lugares en el mapa, coloreados "
+            "según la tasa, el número de delitos o el cambio anual.", "Consultar el mapa"),
     Seccion("comparar", "Comparar lugares", ":material/leaderboard:",
             "Clasificación de estados, zonas metropolitanas o municipios por tasa, número de delitos o cambio "
-            "anual, frente a la referencia nacional, estatal o metropolitana.", "Consultar la clasificación"),
+            "anual, frente a la referencia, y cuántos lugares concentran la mitad de los delitos.",
+            "Consultar la clasificación"),
     Seccion("evolucion", "Evolución en el tiempo", ":material/show_chart:",
-            "Series desde 2015 por mes, trimestre, semestre o año; tendencia y estacionalidad, y aporte de cada "
-            "lugar al total.", "Consultar las series"),
+            "Series desde 2015 de varios lugares o de varios delitos; posición año por año, tendencia, "
+            "estacionalidad, meses fuera de lo habitual y aporte de cada lugar al total.", "Consultar las series"),
     Seccion("delitos", "Tipos de delito", ":material/category:",
             "Un delito comparado entre varios lugares y, en un mapa de calor, cada uno de sus subtipos o "
-            "modalidades en cada lugar.", "Consultar los tipos de delito"),
+            "modalidades, o cada bien jurídico afectado, en cada lugar.", "Consultar los tipos de delito"),
     Seccion("alza", "Delitos al alza", ":material/trending_up:",
             "Delitos con mayor aumento en el último mes, trimestre, semestre o año frente al periodo anterior; "
             "sirve como alerta temprana.", "Consultar los aumentos"),
 ]
 # Tarjetas por fila: en pantallas angostas, Streamlit apila las columnas.
-TARJETAS_POR_FILA = (3, 2)
+TARJETAS_POR_FILA = (3, 3)
 
 
 def pagina(d: dp.Datos, paginas: dict) -> None:
@@ -76,10 +80,11 @@ def pagina(d: dp.Datos, paginas: dict) -> None:
     st.header("Uso en tres pasos")
     st.markdown(
         "1. Abrir una sección en el **menú superior** o con el botón de su tarjeta.\n"
-        "2. En el recuadro **1. Lugares**, elegir si se comparan estados, zonas metropolitanas o municipios, y "
-        "los lugares que se analizan.\n"
+        "2. En el recuadro **1. Lugares**, elegir si se comparan estados, zonas metropolitanas, municipios o una "
+        "lista de lugares de cualquier estado, y los lugares que se analizan.\n"
         "3. En el recuadro **2. Ajustes**, elegir el delito y las opciones de la sección. Lo elegido se conserva "
-        "al cambiar de sección.")
+        "al cambiar de sección, y la dirección de la página guarda la consulta para abrirla de nuevo o "
+        "compartirla.")
     st.info("**Ejemplo.** Homicidio doloso en los municipios de la zona metropolitana de Monterrey: abrir "
             "**Comparar lugares**; en **1. Lugares**, elegir **Municipios** y **Nuevo León** (su zona "
             "metropolitana se elige automáticamente); en **2. Ajustes**, elegir **Homicidio** › "
@@ -106,8 +111,8 @@ def datos_destacados(marca: str) -> dict:
     """Un dato nacional por sección, en una frase. Se calcula una vez por publicación de los datos."""
     d = dp.cargar_datos(marca)
     calculos: dict[str, Callable[[dp.Datos], Optional[str]]] = {
-        "mapa": _dato_mapa, "comparar": _dato_comparar, "evolucion": _dato_evolucion, "delitos": _dato_delitos,
-        "alza": _dato_alza}
+        "perfil": _dato_perfil, "mapa": _dato_mapa, "comparar": _dato_comparar, "evolucion": _dato_evolucion,
+        "delitos": _dato_delitos, "alza": _dato_alza}
     return {clave: calculo(d) for clave, calculo in calculos.items()}
 
 
@@ -119,6 +124,20 @@ def _tasas_estatales(d: dp.Datos) -> Optional[tuple[pd.Series, float]]:
     if estados.empty or pd.isna(tabla.loc[nacional.nombre, "tasa"]):
         return None
     return estados, tabla.loc[nacional.nombre, "tasa"]
+
+
+def _dato_perfil(d: dp.Datos) -> Optional[str]:
+    """Posición por tasa del municipio más poblado del país entre todos los municipios."""
+    poblacion = d.poblacion.iloc[-1].dropna()
+    tasas = dp.tasas_municipales(d, None, dp.ULTIMOS_12)["tasa"].dropna()
+    if poblacion.empty or poblacion.idxmax() not in tasas.index:
+        return None
+    cve = poblacion.idxmax()
+    municipio = d.municipios.loc[cve]
+    posicion = int(tasas.rank(ascending=False, method="min")[cve])
+    return (f"**{municipio['municipio']} ({municipio['entidad']})**, el municipio más poblado del país, ocupa la "
+            f"posición {posicion:,} de {len(tasas):,} municipios por tasa en los últimos 12 meses "
+            f"({tasas[cve]:,.0f} delitos por 100 mil hab.).")
 
 
 def _dato_mapa(d: dp.Datos) -> Optional[str]:

@@ -78,6 +78,18 @@ def pagina(d: dp.Datos) -> None:
         f"{len(d.municipios):,} municipios del país. Permite representarlos en mapas, comparar estados, zonas "
         "metropolitanas y municipios, analizar su evolución, identificar los delitos más frecuentes y detectar los "
         "que aumentan.")
+    st.markdown(
+        "- **Perfil de un lugar:** reúne en una sola página las cifras de un estado, una zona metropolitana o un "
+        "municipio: su tasa frente a su zona metropolitana (en un municipio), su estado y el país, su posición entre los lugares de su nivel, sus delitos "
+        "más frecuentes, los que más aumentaron, su evolución en los últimos tres años y los lugares de población "
+        "similar.\n"
+        "- **Lista de lugares:** en el recuadro **1. Lugares** de cada sección, el nivel *Lista de lugares* permite "
+        "combinar estados, zonas metropolitanas y municipios de cualquier estado: se elige el estado y el lugar, y "
+        "se pulsa **Agregar**. La referencia es el total nacional.\n"
+        "- **Comparar delitos:** en *Evolución en el tiempo*, la vista *Comparar delitos* muestra varios delitos en "
+        "un mismo lugar; cada delito se agrega con el filtro de delito y el botón **Agregar delito**.\n"
+        "- **Guardar una consulta:** la dirección de la página conserva los lugares y el delito elegidos. Al final "
+        "de cada sección aparece esa dirección para copiarla; al abrirla, la aplicación muestra la misma consulta.")
 
     st.header("Conceptos clave")
     nacional = dp.resumen(d, dp.unidad_nacional(d))
@@ -92,6 +104,29 @@ def pagina(d: dp.Datos) -> None:
         f"{nacional['poblacion']:,.0f} personas: {nacional['delitos']:,.0f} ÷ {nacional['poblacion']:,.0f} × "
         f"100,000 = **{nacional['tasa']:,.0f} delitos por cada 100 mil habitantes**.")
 
+    st.subheader("Otros indicadores")
+    st.markdown(
+        "- **Índice (primer periodo = 100):** cada serie dividida entre su primer valor con cifras y multiplicada "
+        "por 100. Un valor de 120 indica 20 % más que al inicio. Permite comparar la evolución de lugares o "
+        "delitos de magnitudes muy distintas.\n"
+        "- **Posición en la clasificación:** lugar que ocupa cada estado, zona metropolitana o municipio al "
+        "ordenar por tasa, de la más alta (posición 1) a la más baja, en cada año. El año en curso incluye solo los "
+        "meses publicados. Los lugares sin población o sin cifras en un año no tienen posición ese año.\n"
+        "- **Periodo acumulado del año:** de enero al último mes publicado, comparado con los mismos meses del "
+        "año anterior; sirve para conocer el avance del año sin esperar a que termine.\n"
+        "- **Concentración:** cuántos lugares, ordenados de más a menos delitos, reúnen la mitad de los delitos de "
+        "todos los lugares del nivel, y qué parte de la población vive en ellos.\n"
+        "- **Tendencia y estacionalidad:** la serie mensual se separa en tendencia (promedio móvil de 12 meses), "
+        "estacionalidad (patrón que se repite cada año) y residual (lo que no explican las dos anteriores), con "
+        "un modelo aditivo.\n"
+        "- **Meses fuera de lo habitual:** meses cuyo residual supera dos desviaciones estándar, es decir, con "
+        "cifras muy por encima o por debajo de lo esperado según la tendencia y la estacionalidad. Pueden deberse "
+        "a hechos extraordinarios o a cambios en el registro.\n"
+        "- **Lugares de población similar:** en el perfil, los diez lugares del mismo nivel con la población más "
+        "cercana en todo el país: cinco con más habitantes y cinco con menos (en los lugares más o menos poblados, "
+        "los diez más cercanos). Comparar lugares de tamaño parecido evita que la diferencia de población explique "
+        "por sí sola las diferencias de la tasa.")
+
     st.subheader("Glosario")
     st.markdown(
         "- **Incidencia delictiva:** presunta ocurrencia de delitos registrados en carpetas de investigación "
@@ -102,7 +137,8 @@ def pagina(d: dp.Datos) -> None:
         "violencia familiar, entre otros). Los delitos del fuero federal (narcotráfico, portación de armas de uso "
         "exclusivo, entre otros) no se incluyen.\n"
         "- **Bien jurídico afectado:** valor que el delito lesiona: la vida y la integridad corporal, el "
-        "patrimonio, la familia, la libertad y la seguridad sexual, la sociedad.\n"
+        "patrimonio, la familia, la libertad y la seguridad sexual, la sociedad. En *Tipos de delito*, con "
+        "*Todos los delitos*, el mapa de calor puede agrupar los delitos por bien jurídico afectado.\n"
         "- **Tipo, subtipo y modalidad:** clasificación del SESNSP de lo general a lo particular. Ejemplo: "
         "*Robo* › *Robo de vehículo automotor* › *Con violencia*.\n"
         "- **Cambio porcentual:** diferencia entre dos periodos dividida entre el periodo anterior. Un valor de "

@@ -56,6 +56,9 @@ Todos los cálculos se realizan sobre *unidades*: conjuntos de municipios que se
 | Zonas metropolitanas | 92 metrópolis oficiales | Nacional |
 | Municipios (con metrópoli) | Municipios de la entidad elegida; se seleccionan los de la metrópoli elegida | Total de la metrópoli |
 | Municipios (opción «Ninguna») | Municipios de la entidad elegida | Total del estado |
+| Lista de lugares | Estados, metrópolis y municipios de cualquier estado, elegidos uno por uno | Nacional |
+
+En la *Lista de lugares*, un estado y uno de sus municipios pueden aparecer juntos; cada lugar se calcula por separado, por lo que no se suman entre sí. *Perfil de un lugar* analiza un solo lugar de cualquier nivel (o el país) y lo compara con su metrópoli (en un municipio que forma parte de una metrópoli de varios municipios), con su estado o estados, con el total nacional y con los lugares de su mismo nivel.
 
 **Metrópoli de cada estado.** Todos los estados tienen al menos una metrópoli. Al elegir un estado en el nivel Municipios se elige automáticamente la metrópoli con más población dentro del estado; el criterio es el mismo para los 32 estados y no hay agrupaciones particulares. Si la metrópoli abarca varios estados (por ejemplo, Ciudad de México o La Laguna), su total incluye todos sus municipios. Si la metrópoli está formada por un solo municipio (metrópoli municipal), la referencia es el total del estado, porque el total de la metrópoli sería igual al municipio.
 
@@ -71,11 +74,11 @@ Todos los cálculos se realizan sobre *unidades*: conjuntos de municipios que se
 tasa = delitos del periodo / población promedio del periodo × 100,000
 ```
 
-En los rankings se usa un periodo de 12 meses, por lo que la tasa es anual. En *Delitos al alza*, la tasa corresponde al periodo reciente elegido (1, 3, 6 o 12 meses) y no se anualiza.
+En las clasificaciones se usa un periodo de 12 meses, por lo que la tasa es anual. En *Delitos al alza*, la tasa corresponde al periodo reciente elegido (1, 3, 6 o 12 meses) y no se anualiza.
 
 **Agregación por periodo.** Las series mensuales se agregan por trimestre, semestre o año sumando los delitos y promediando la población. El último periodo se omite si no tiene todos sus meses publicados.
 
-**Periodos de comparación (Mapa, Comparar lugares y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
+**Periodos de comparación (Perfil, Mapa, Comparar lugares y Tipos de delito).** *Últimos 12 meses* abarca los 12 meses más recientes publicados; también puede elegirse el acumulado del año en curso (de enero al último mes publicado, por ejemplo *Enero a octubre 2026*; no se ofrece cuando el último mes es diciembre) o un año completo. El cambio porcentual compara el periodo con los mismos meses del año anterior:
 
 ```
 cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / delitos del mismo periodo un año antes × 100
@@ -84,6 +87,18 @@ cambio % = (delitos del periodo − delitos del mismo periodo un año antes) / d
 **Delitos al alza.** Para cada unidad y categoría de delito se comparan los *n* meses más recientes con los *n* meses inmediatamente anteriores (*n* = 1, 3, 6 o 12). Se conservan las combinaciones con al menos el mínimo de delitos indicado en alguno de los dos periodos. Las combinaciones sin delitos en el periodo anterior se omiten porque su cambio porcentual no puede calcularse. Si los periodos incluyen el cambio de metodología, también se omiten las categorías que existen en una sola de las dos metodologías. La ventana inicial es la más larga que no incluye el cambio de metodología.
 
 **Tendencia y estacionalidad.** Descomposición aditiva de la serie mensual con periodo de 12 meses (`statsmodels.tsa.seasonal.seasonal_decompose`, con extrapolación de la tendencia en los extremos). Requiere al menos 24 meses de datos.
+
+**Meses fuera de lo habitual.** Con la descomposición anterior, el valor esperado de cada mes es la tendencia más la estacionalidad. Se listan los meses cuyo residual (valor observado menos esperado) supera en valor absoluto dos desviaciones estándar del residual de toda la serie, ordenados de la mayor a la menor diferencia porcentual, hasta seis. El calendario muestra la misma serie como una tabla de años (filas) por meses (columnas).
+
+**Índice (primer periodo = 100).** Cada serie se divide entre su primer valor con cifras y se multiplica por 100. Permite comparar la evolución de lugares o delitos de magnitudes muy distintas; no se calcula para una serie cuyo primer valor es cero.
+
+**Posición en la clasificación.** Para cada año, los lugares del nivel se ordenan por tasa, de la más alta (posición 1) a la más baja; los empates comparten la posición más alta. El año en curso usa solo los meses publicados. Los lugares sin población o sin cifras en un año no tienen posición ese año. En *Evolución en el tiempo* la posición se calcula entre los lugares disponibles en el recuadro **1. Lugares** (en Municipios, los del estado elegido; en Zonas metropolitanas, las del tipo y el estado elegidos); en el *Perfil*, entre los 32 estados, las 92 metrópolis o los municipios del estado del lugar, y para un municipio también entre todos los municipios del país.
+
+**Concentración de los delitos (Comparar lugares).** Los lugares del nivel se ordenan de más a menos delitos en el periodo y se acumulan sus delitos. Se informa cuántos lugares reúnen al menos la mitad del total y qué porcentaje de la población de todos los lugares vive en ellos. No se calcula con menos de cinco lugares ni en la *Lista de lugares*.
+
+**Lugares de población similar (Perfil).** Los lugares del mismo nivel se ordenan por la población del último mes; se muestran los cinco inmediatamente mayores y los cinco inmediatamente menores que el lugar elegido (en los extremos de la lista, los diez más cercanos). Los municipios se comparan con todos los municipios del país; los estados y las metrópolis, con los de su nivel.
+
+**Bien jurídico afectado (Tipos de delito).** Con *Todos los delitos*, el mapa de calor puede agrupar los delitos por el bien jurídico que lesionan (por ejemplo, *El patrimonio* o *La familia*), en lugar de por tipo de delito. Las siete categorías de bien jurídico son las mismas en ambas metodologías del SESNSP, por lo que su serie es continua.
 
 ## 6. Criterios y limitaciones
 
